@@ -13,7 +13,16 @@ export const ink = "203249",
 	metal = "617699",
 	white = "f1f7ed",
 	gold = "ffb529",
-	colors = ["ff711c", "15baff", "83d731", "b564fa"];
+	colors = [
+		"ff711c",
+		"15baff",
+		"83d731",
+		"b564fa",
+		"f34e98",
+		"23e8cf",
+		"717bff",
+		"ffc434",
+	];
 export function art(scene: Scene, miniature = false) {
 	const engine = scene.getEngine(),
 		canvas = engine.getRenderingCanvas() as HTMLCanvasElement;
@@ -177,7 +186,7 @@ export function art(scene: Scene, miniature = false) {
 			box,
 			disk,
 			group,
-			move: (_t: number) => {},
+			move: (_t: number, _active = false) => {},
 			inspection,
 			point,
 			resize,
@@ -307,7 +316,57 @@ export function art(scene: Scene, miniature = false) {
 				-s * 0.74;
 		return g;
 	});
-	function move(t: number) {
+	const ring = group(32, 35);
+	const ice = disk("3bdeff.26", 0, 0, 0.38, 11, 0.025, ring, 48);
+	const studs: Mesh[] = [];
+	for (let i = 0; i < 36; i++) {
+		const a = (i * Math.PI) / 18;
+		const m = box(
+			"b8fffa",
+			11 * Math.cos(a),
+			11 * Math.sin(a),
+			0.43,
+			1.1,
+			0.32,
+			0.08,
+			ring,
+		);
+		m.rotation.y = a + Math.PI / 2;
+		studs.push(m);
+	}
+	const fans = [46, 52, 58].map((x) => {
+		disk(ink, x, 7, 1.85, 2.95, 0.66);
+		disk("428094", x, 7, 2.22, 2.6, 0.16);
+		const rotor = group(x, 7, 2.5);
+		for (let j = 0; j < 5; j++) {
+			const a = j * 1.257;
+			box(
+				"90c8cf",
+				1.36 * Math.sin(a),
+				1.36 * Math.cos(a),
+				0,
+				1,
+				1.97,
+				0.22,
+				rotor,
+			).rotation.y = -a + 0.27;
+		}
+		disk(gold, 0, 0, 0.16, 0.72, 0.42, rotor);
+		return rotor;
+	});
+	const beacons = [29, 41].map((y) => {
+		box(ink, 19, y, 0.62, 2.4, 2.4, 1.24);
+		disk(white, 19, y, 1.4, 1, 0.38);
+		return disk("25edff", 19, y, 1.95, 0.78, 0.76);
+	});
+	function move(t: number, active = false) {
+		for (const fan of fans) fan.rotation.y = t * 3;
+		ice.material = mat(active ? "33dafa.48" : "008eb5.13");
+		ring.rotation.y = active ? t * 0.42 : 0;
+		for (const m of studs) m.material = mat(active ? "e7ffff" : "b7e3e9");
+		for (const m of beacons)
+			m.material = mat(active && Math.sin(t * 8) > 0 ? "ffffff" : "1ccced");
+
 		arrows.forEach((g, i) => {
 			const d = ((i * length) / arrows.length + t * 3) % length,
 				a = at(d);

@@ -36,6 +36,11 @@ try {
 	await p.goto(process.env.URL || "http://localhost:4173");
 	await p.waitForFunction(() => window.state);
 	console.log("launch");
+	await p.waitForFunction(
+		() => document.querySelectorAll(".shop img[data-loaded]").length === 8,
+	);
+	assert.equal(await p.locator(".category").count(), 4);
+
 	for (const [k, x] of [
 		[0, 44],
 		[1, 57],
@@ -57,10 +62,19 @@ try {
 	await click("expand");
 	assert.equal(await p.locator("#grid button").count(), 15);
 	assert.ok(!(await p.innerText("#grid")).includes("undefined"));
+	await p.waitForFunction(
+		() => document.querySelectorAll("#grid img[data-loaded]").length === 15,
+	);
+	const bounds = await p.locator("#blueprints").boundingBox();
 	await p.hover("#bp05");
 	await shot("research");
-	await p.hover("#bp01");
-	await click("learn");
+	await click("bp01");
+	await p.hover("#bp15");
+	assert.equal(await p.locator("#grid .chosen").getAttribute("id"), "bp01");
+	assert.deepEqual(await p.locator("#blueprints").boundingBox(), bounds);
+	await p.dblclick("#bp01");
+	assert.equal(await p.evaluate(() => state().plans[0][0]), 1);
+	assert.deepEqual(await p.locator("#blueprints").boundingBox(), bounds);
 	await click("return");
 	await click("tier0");
 	await p.waitForFunction(() => state().towers[0].tiers[0] === 1);
@@ -111,18 +125,22 @@ try {
 	console.log(failed);
 	assert.equal(failed[0], "Line breached");
 	await p.waitForSelector("#again");
+	assert.equal(await p.innerText(".verdict h1"), "FAILED");
 	await shot("loss");
 	await click("again");
 	await p.waitForFunction(() => window.state && state().wave === 0);
 	await click("settings");
 	await click("lab");
 	await click("x");
+	await click("chill");
+	await p.waitForFunction(() => state().chill === 450);
+	await shot("chill");
 	console.log(
 		await p.evaluate(async () => {
 			const g = state();
 			for (let x = 7; x < 115 && g.towers.length < 50; x += 8)
 				for (let y = 12; y < 69 && g.towers.length < 50; y += 5)
-					g.place({ x, y }, g.towers.length % 4);
+					g.place({ x, y }, g.towers.length % 8);
 			for (let i = 0; i < 30; i++) g.spawn(i % 8, i * 8);
 			g.play();
 			let t = [],

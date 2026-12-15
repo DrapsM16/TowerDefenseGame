@@ -113,10 +113,11 @@ test("plates absorb damage before shell", () => {
 test("hybrid XP, permanent unlock, sandbox isolation", () => {
 	const g = new Game();
 	g.wave = 4;
-	g.investment = [1, 3, 0, 0];
-	g.work = [1, 0, 0, 0];
+	g.investment[0] = 1;
+	g.investment[1] = 3;
+	g.work[0] = 1;
 	g.reward();
-	assert.deepEqual(g.xp.map(Math.round), [110, 90, 0, 0]);
+	assert.deepEqual(g.xp.map(Math.round), [110, 90, 0, 0, 0, 0, 0, 0]);
 	assert.ok(g.research(0, 0));
 	assert.equal(decode(encode(g)).plans[0][0], 1);
 	g.sandbox = true;
@@ -179,10 +180,10 @@ test("authored waves, defeat, victory after last spawn", () => {
 });
 import { paths, allowed } from "../src/paths";
 import { activate } from "../src/combat";
-test("60 steps, 12 unique signatures and all six cross-path orders", () => {
-	assert.equal(paths.flat(1).length * 5, 60);
-	assert.equal(new Set(paths.flat(1).map((p) => p[4])).size, 12);
-	for (let k = 0; k < 4; k++)
+test("120 steps, 24 unique signatures and all six cross-path orders", () => {
+	assert.equal(paths.flat(1).length * 5, 120);
+	assert.equal(new Set(paths.flat(1).map((p) => p[4])).size, 24);
+	for (let k = 0; k < 8; k++)
 		for (let p = 0; p < 3; p++)
 			for (let b = 0; b < 3; b++)
 				if (p !== b) {
@@ -285,4 +286,60 @@ test("damage stays within range, pause preserves build time and 3x matches norma
 	h.speed = 1;
 	assert.equal(g.hash(), h.hash());
 	assert.equal(g.towers[0].damage, 0);
+});
+test("Chill Zone price, stacking, duration, speed and snapshots", () => {
+	const g = new Game();
+	assert.ok(g.coolBend());
+	assert.equal(g.cash, 650);
+	assert.equal(g.rent, 175);
+	assert.equal(g.coolBend(), false);
+	g.play();
+	g.paused = true;
+	new Clock().advance(g, 500);
+	assert.equal(g.chill, 450);
+	const e = g.spawn(0, 100);
+	e.x = 32;
+	e.y = 35;
+	combat(g);
+	assert.ok(Math.abs(e.d - 100.09) < 0.0001);
+	const restored = decode(encode(g));
+	assert.equal(restored.rent, 175);
+	g.paused = false;
+	g.pending = Array(500).fill(0);
+	for (let i = 0; i < 450; i++) g.step();
+	assert.equal(g.chill, 0);
+	assert.ok(g.coolBend());
+	assert.equal(g.cash, 475);
+});
+test("new towers save and apply control, scanning, corrosion and production", () => {
+	for (const k of [4, 5, 6, 7]) {
+		const g = new Game();
+		g.place({ x: 20, y: 24 }, k);
+		const e = g.spawn(k === 5 ? pack(3, "C") : 3);
+		combat(g);
+		assert.ok(
+			[!!e.slow, !!e.scan && !!e.mark, !!e.corrosion, g.cash > 250][k - 4],
+		);
+		assert.equal(decode(encode(g)).towers[0].k, k);
+	}
+});
+test("v2 save expands research without resetting the match", () => {
+	const g = new Game();
+	g.place({ x: 44, y: 23 }, 0);
+	g.wave = 34;
+	g.plans[1][1] = 3;
+	const data = JSON.parse(JSON.stringify(g));
+	delete data.chill;
+	delete data.rentals;
+	for (const key of ["xp", "work", "investment", "lastXP", "lifetime", "plans"])
+		data[key].length = 4;
+	let hash = 0;
+	for (const c of JSON.stringify(data))
+		hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+	const restored = decode(
+		JSON.stringify({ version: 2, data, hash: hash >>> 0 }),
+	);
+	assert.equal(restored.wave, 34);
+	assert.equal(restored.plans[1][1], 3);
+	assert.equal(restored.plans.length, 8);
 });

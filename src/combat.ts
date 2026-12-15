@@ -58,7 +58,8 @@ export type Event = Point & { kind: string; k: number; life: number };
 export const ready = (t: Tower) => !t.left || t.path >= 0;
 export const hidden = (e: Enemy) =>
 	(e.clear || e.cloak > 0) && !e.scan && !e.identified;
-export const visible = (t: Tower, e: Enemy) => !hidden(e) || t.tiers[0] >= 2;
+export const visible = (t: Tower, e: Enemy) =>
+	t.k === 5 || !hidden(e) || t.tiers[0] >= 2;
 function event(g: Game, e: Enemy, kind: string) {
 	if (g.events.length < 90)
 		g.events.push({ x: e.x, y: e.y, k: e.k, life: 11, kind });
@@ -201,6 +202,18 @@ function attack(g: Game, t: Tower) {
 	if (--t.cool > 0) return;
 	const [a, b, c] = t.tiers,
 		s = spec(t);
+	if (t.k === 7) {
+		const amount =
+			s.income +
+			(a === 5
+				? g.towers.filter((q) => q !== t && ready(q) && dist(q, t) <= s.range)
+						.length * 3
+				: 0);
+		g.pay(amount);
+		credit(g, t, amount);
+		t.cool = s.period;
+		return;
+	}
 	if (t.k === 3) {
 		g.pay(s.income);
 		credit(g, t, s.income);
@@ -266,6 +279,32 @@ function attack(g: Game, t: Tower) {
 			event(g, e, "scan");
 			e.scanPaid = true;
 		}
+		if (t.k === 5) {
+			e.scan = Math.max(e.scan, 90 + 15 * a);
+			e.mark = Math.max(e.mark, 48 + c * 21);
+			if (a === 5) e.identified = true;
+			if (b === 5) for (const q of g.enemies) if (dist(q, e) < 7) q.scan = 120;
+			if (c === 5) e.corrosion = 5;
+			credit(g, t, 1);
+			continue;
+		}
+		if (t.k === 4) {
+			e.slow = 55 + 12 * a;
+			if (a === 5) e.freeze = Math.max(e.freeze, 14);
+			if (b === 5 && t.chain % 2 === 0) e.freeze = 28;
+			if (c === 5) e.mark = 95;
+		}
+		if (t.k === 6) {
+			e.corrosion = Math.max(e.corrosion, 1 + c);
+			if (a === 5) e.mark = 100;
+			if (b === 5) e.slow = 80;
+			if (c === 5 && e.armor) {
+				t.damage += e.armor;
+				credit(g, t, e.armor);
+				e.armor = 0;
+				event(g, e, "metal");
+			}
+		}
 		if (t.k === 0 && a === 5) e.mark = 100;
 		if (t.k === 1 && c === 5)
 			g.trails.push({ x: e.x, y: e.y, life: 90, id: t.id });
@@ -328,6 +367,7 @@ export function combat(g: Game) {
 		else
 			e.d +=
 				(e.v / 30) *
+				(g.chill && Math.hypot(e.x - 32, e.y - 35) < 11 ? 0.45 : 1) *
 				(e.slow ? 0.7 : 1) *
 				(e.warning ? 0.45 : 1 + e.phase * 0.15);
 		if (e.slow) e.slow--;

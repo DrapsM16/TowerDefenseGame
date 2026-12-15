@@ -12,11 +12,15 @@ Pick a machine in the right rail, then click the mint floor. Hold Shift to snap,
 
 Choose your endpoint before placement. Easy ends at the XL on 40, Medium at the Industrial Benchy on 60, Hard at the Dreadnought on 80 and Final at the Motherprint on 100. Final starts with one life. Continue freeplay at victory to keep your machines. After 100, groups are seeded and health and speed scale.
 
-Open Blueprints with B. Hover or focus an upgrade to see its model, effects and stat changes. Spend 100, 350, 1,250, 4,500 and 15,000 type XP to research successive tiers on a path. Research persists across matches. The end-of-wave pool is divided by time-weighted investment (60%) and contribution (40%), including support. Difficulty increases the pool and freeplay reduces it to a quarter. Sandbox grants no XP.
+Open Blueprints with B. Hover or focus an upgrade to see its model, effects and stat changes. Click to pin a selection, then click Research or double-click a tile to purchase directly. Spend 100, 350, 1,250, 4,500 and 15,000 type XP to research successive tiers on a path. Research persists across matches. The end-of-wave pool is divided by time-weighted investment (60%) and contribution (40%), including support. Difficulty increases the pool and freeplay reduces it to a quarter. Sandbox grants no XP.
 
 Pay grams on each machine to install upgrades using the path buttons or 1–3. Pick up to two paths, with only one past tier 2. Each specialization permits one tier 5 at a time. Absolute Zero and Material Lab have active buttons near the bottom.
 
 Each colour is a nested Benchy hull. Red is the core. Blue, green, yellow and purple peel in order. Carbon and nylon split into two purple boats. Composite, rainbow and high-infill boats contain multiple smaller prints. Clear PETG needs a tier 2 first-path detector or a Recycler with Inspection Module. A shared scan lasts three seconds outside coverage. Permanent ID lasts through splits. Use Armour Breaker, heated lasers or Etching to crack plates. Coolant slows self-repair. The gear menu includes a separate shell sound slider.
+
+The rail groups machines by role. Damage has Riveter and Laser Cutter. Control has Coolant Sprayer and Resin Jet. Support has LiDAR for detection and marking and Flux Coil for stripping plates. Economy has Filament Recycler and Spool Mill. Shop portraits and tier previews use the same 3D models as the battlefield.
+
+Click CHILL on the left bend to slow enemies in the marked circle by 55% for 15 simulation seconds. The first activation costs 100 g and each subsequent rental adds 75 g. Pausing and planning between waves preserve the remaining time. Restarting resets the price. Version 2 Benchy backups retain the match and all existing research when imported.
 
 Right-drag to pan and scroll to zoom. I enters inspection, left drag orbits, Escape returns. Gear opens profiles, audio, reduced motion, low graphics, backup and sandbox controls. The sandbox uses a disposable copy of the run. Leave via the gear menu. Saves are local and guest-specific. Clear browser data only after exporting a backup.
 
@@ -26,4 +30,4 @@ With preview running, set CHROME and URL as above. Run `npm run playtest` for an
 
 ## Scope
 
-One factory map, four difficulties, four machines, 60 upgrades including 12 capstones, ten standard hulls and four bosses. All 3D geometry, interface icons and synthesized game audio are created in code. Visuals are a playable interpretation of the concept. The nozzle traces a procedural path and the tower grows in steps. No slicer or external model files are required. Game content is in src/waves.json, src/paths.ts, src/combat.ts and src/towers.ts. See BUILD.md for the expansion roadmap.
+One factory map, four difficulties, eight machines, 120 upgrades including 24 capstones, ten standard hulls and four bosses. All 3D geometry, interface icons and synthesized game audio are created in code. Visuals are a playable interpretation of the concept. The nozzle traces a procedural path and the tower grows in steps. No slicer or external model files are required. Game content is in src/waves.json, src/paths.ts, src/combat.ts and src/towers.ts. See BUILD.md for the expansion roadmap.

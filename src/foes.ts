@@ -170,7 +170,24 @@ export function foes(w: ReturnType<typeof art>) {
 					col,
 				);
 			const pos = start + (d - start) * flight;
-			if (f.k === 0) {
+			if (f.k === 4) {
+				mark(pos, 0, 1 + c * 0.24, 0.9 + b * 0.15, "ff549e");
+				mark(pos - 0.45, 0, 0.55, 0.42, "ffcee4", 0, 2.78);
+			} else if (f.k === 5) {
+				for (const side of [-1, 1])
+					mark(d, 0, 2 + a * 0.4, 0.17, "53fff0", side * 0.8);
+				mark((d + start) / 2, 0, d - start, 0.1 + b * 0.05, "27f5ce");
+			} else if (f.k === 6) {
+				for (let j = 0; j < 5; j++)
+					mark(
+						start + ((j + 0.5) * (d - start)) / 5,
+						0,
+						(d - start) / 4,
+						0.23 + c * 0.07,
+						j % 2 ? "8f7bff" : "62f8ff",
+						j % 2 ? 0.32 : -0.32,
+					);
+			} else if (f.k === 0) {
 				const size = 0.84 + c * 0.29;
 				const rail = b >= 2 ? ((f.lane ?? 0) % 2 ? 1 : -1) : 0;
 				const offset = rail * (1 - flight) * 1.35;

@@ -45,7 +45,10 @@ function preview() {
 		sim.tick = Math.floor(sec * 30);
 		const v = sim.tick % Math.min(25, spec(current).period);
 		sim.fx =
-			current.k === 3 || (sec % 4 < 2 && !prefs.motion) || v > 5
+			current.k === 3 ||
+			current.k === 7 ||
+			(sec % 4 < 2 && !prefs.motion) ||
+			v > 5
 				? []
 				: [
 						{
@@ -57,9 +60,12 @@ function preview() {
 							lane: 1,
 						},
 					];
-		e.clear = current.k === 3 || current.tiers[0] >= 2;
+		e.clear =
+			current.k === 5 ||
+			current.k === 3 ||
+			(current.k !== 7 && current.tiers[0] >= 2);
 		e.scan = e.clear && (current.k !== 3 || current.tiers[1] >= 1) ? 90 : 0;
-		e.full = current.tiers[2] ? 10 : 0;
+		e.full = current.k !== 7 && current.k !== 3 && current.tiers[2] ? 10 : 0;
 		e.armor = e.full * (prefs.motion ? 0.6 : 1 - (sec % 2) / 2);
 		show([current]);
 		targets(sim);
@@ -107,6 +113,7 @@ export function research(
 		g.paused = paused;
 	};
 	dialog.showModal();
+	let pinned = false;
 	let k = selected?.k ?? 0,
 		p = start,
 		n = Math.min(5, g.plans[k][p] + 1);
@@ -135,13 +142,14 @@ export function research(
 			Math.floor(g.lifetime[k]) +
 			" lifetime · " +
 			count +
-			'/15 researched</p><section><div id="grid"></div><div><div id="stage"></div><p id="info"></p><button id="learn"></button></div></section>';
+			'/15 researched · Click to pin · Double-click to research</p><section><div id="grid"></div><div><div id="stage"></div><p id="info"></p><button id="learn"></button></div></section>';
 		get("stage").append(stage);
 		render ??= preview();
 		get("return").onclick = () => dialog.close();
 		names.forEach((_, i) => {
 			get(`tab${i}`).onclick = () => {
 				k = i;
+				pinned = false;
 				n = Math.min(5, g.plans[k][p] + 1);
 				draw();
 			};
@@ -188,7 +196,18 @@ export function research(
 					(plan[i] >= t ? "✓" : `${unlock[j]} XP`) +
 					"</small>";
 				b.classList.toggle("owned", plan[i] >= t);
-				b.onfocus = b.onmouseenter = b.onclick = () => choose(i, t);
+				b.onfocus = b.onmouseenter = () => {
+					if (!pinned) choose(i, t);
+				};
+				b.onclick = () => {
+					pinned = true;
+					choose(i, t);
+				};
+				b.ondblclick = () => {
+					pinned = true;
+					choose(i, t);
+					get("learn").click();
+				};
 				get("grid").append(b);
 			});
 		});

@@ -1,3 +1,6 @@
+import { portraits } from "./portraits";
+import { categories, roles } from "./towers";
+import { Vector3, Matrix } from "@babylonjs/core/Maths/math.vector";
 import { reading, description, research } from "./research";
 import { tutorials } from "./line";
 import { badge } from "./badges";
@@ -51,19 +54,8 @@ const btn = (id: string, title: string, txt: string) =>
 	'">' +
 	txt +
 	"</button>";
-function icon(i: number) {
-	return (
-		'<svg viewBox="0 0 96 70" stroke="#172844" stroke-width="4" stroke-linejoin="round"><ellipse cx="48" cy="55" rx="33" ry="10" fill="#627897"/><ellipse cx="48" cy="50" rx="32" ry="10" fill="#fff"/><g fill="#' +
-		colors[i] +
-		'">' +
-		[
-			'<path d="M32 50V23H55V50Z"/><rect x="17" y="9" rx="8" width="44" height="28"/><circle cx="33" cy="23" r="7" fill="#fff"/><path fill="#ccc" d="M61 14L87 22V32L61 32Z"/>',
-			'<path d="M34 48L30 20H55L60 48Z"/><rect x="14" y="8" width="58" height="28" rx="12" fill="white"/><circle cx="69" cy="22" r="16"/><path stroke="white" d="M68 22H94"/>',
-			'<rect x="27" y="12" width="40" height="42" rx="9"/><rect x="37" y="4" width="20" height="10" fill="white"/><path stroke="white" stroke-width="6" d="M47 24V44M37 34H57"/>',
-			'<rect x="30" y="30" width="36" height="21"/><rect x="21" y="9" width="50" height="27"/><ellipse cx="68" cy="22" rx="12" ry="17" fill="white"/><ellipse cx="68" cy="22" rx="5" ry="7" fill="#34486a"/><path d="M32 11V35M42 11V35"/>',
-		][i] +
-		"</g></svg>"
-	);
+function shop(k: number) {
+	return `<button class="shop" id="buy${k}" style="--paint:#${colors[k]}" title="${names[k]} • ${roles[k]}"><img alt="" data-model="${k},0,0,0"><span>${names[k]}</span><b>${cost[k]} g</b></button>`;
 }
 el("hud").innerHTML =
 	'<header><div class="pill"><span style="color:#ff546e">♥</span> <b id="hp"></b></div><div class="pill">🧵 <b id="grams"></b> g</div><div class="grow"></div><div class="pill" id="wave"></div>' +
@@ -71,32 +63,24 @@ el("hud").innerHTML =
 	'<select id="difficulty" aria-label="Difficulty"><option value="40">Easy 40</option><option value="60">Medium 60</option><option value="80">Hard 80</option><option value="100">Final 100</option></select>' +
 	btn("eye", "Inspect • I", "◉") +
 	btn("settings", "Settings", "⚙") +
-	'</header><div id="boss" hidden></div><aside>' +
-	names
+	'</header><div id="boss" hidden></div><button id="chill" title="Slow traffic by 55% for 15 seconds of running waves. Each rental costs 75 g more."></button><aside>' +
+	categories
 		.map(
-			(n, k) =>
-				'<button class="shop" id="buy' +
-				k +
-				'" style="--paint:#' +
-				colors[k] +
-				'" title="' +
-				n +
-				'">' +
-				icon(k) +
-				"<span>" +
-				n +
-				"</span><b>" +
-				cost[k] +
-				" g</b></button>",
+			(c) =>
+				`<section class="category"><h3>${c.name}</h3>${c.ids.map(shop).join("")}</section>`,
 		)
 		.join("") +
-	'<div class="grow"></div>' +
 	btn("auto", "Auto-start waves", "Auto") +
 	'<div class="row">' +
 	btn("pause", "Pause", "Ⅱ") +
 	btn("play", "Start or resume", "▶") +
 	btn("speed", "Fast forward", "1×") +
 	'</div></aside><article id="panel" hidden></article><footer><div id="abilities"></div><span id="note"></span></footer>';
+portraits();
+const chill = el("chill") as HTMLButtonElement;
+chill.onclick = () => {
+	if (g.coolBend()) sound("scan");
+};
 const panel = el("panel");
 const difficulty = el("difficulty") as HTMLSelectElement;
 difficulty.value = String(g.target);
@@ -109,7 +93,7 @@ let resume = false;
 function close() {
 	if (resume && !g.status && !inspect) g.paused = false;
 	resume = false;
-	panel.classList.remove("left");
+	panel.classList.remove("left", "machine", "failed");
 	panel.replaceChildren();
 
 	choice = -1;
@@ -123,6 +107,8 @@ function close() {
 function select(t: Tower) {
 	close();
 	pick = t;
+	panel.classList.add("machine");
+	panel.style.setProperty("--paint", `#${colors[t.k]}`);
 	panel.classList.toggle("left", t.x > 60);
 	if (prefs.autoPause && !g.paused) {
 		resume = true;
@@ -130,18 +116,19 @@ function select(t: Tower) {
 	}
 	panel.hidden = false;
 	panel.innerHTML =
-		'<div class="row"><h2 class="grow">' +
+		'<div class="row"><img id="portrait" alt=""><h2 class="grow">' +
 		names[t.k] +
 		' <strong id="build"></strong>' +
 		"</h2>" +
 		btn("x", "Close", "×") +
-		'</div><small id="stats"></small><select id="target">' +
+		'</div><div id="stats"><div>⚡ Damage<b id="damage"></b></div><div>♻ Recycled<b id="kills"></b></div><div>✦ Type XP<b id="typexp"></b></div></div><select id="target">' +
 		modes
 			.map((s, i) => `<option ${t.mode === i ? "selected" : ""}>${s}</option>`)
 			.join("") +
 		'</select><div id="paths"></div>' +
 		btn("expand", "All tiers", "Blueprints • B") +
 		btn("sell", "Sell tower", `Sell • ${Math.floor(t.spent * 0.7)} g`);
+	el("target").hidden = t.k === 3 || t.k === 7;
 	el("expand").onclick = () => book();
 	el("paths").innerHTML = [0, 1, 2]
 		.map((i) => btn(`tier${i}`, `Upgrade path ${i + 1}`, ""))
@@ -191,7 +178,7 @@ el("settings").onclick = () => {
 		(1 + Math.floor(g.playerXP / 250)) +
 		" • " +
 		(g.playerXP % 250) +
-		"/250 XP</strong><small>Additional machines arrive in a future release.</small>" +
+		"/250 XP</strong><small>Research is shared across runs.</small>" +
 		names.map((n, i) => `${n} • ${Math.floor(g.xp[i])} XP`).join("<br>") +
 		'<div class="row">' +
 		[1, 2, 3]
@@ -380,15 +367,12 @@ function label(id: string, v: string | number) {
 }
 function upgrades(t: Tower) {
 	label("build", t.tiers.join("-"));
-	label(
-		"stats",
-		Math.round(t.damage) +
-			" DMG • " +
-			t.kills +
-			" recycled • " +
-			Math.floor(g.xp[t.k]) +
-			" type XP",
-	);
+	const model = [t.k, ...t.tiers].join();
+	if (el("portrait").dataset.model !== model)
+		el("portrait").dataset.model = model;
+	label("damage", Math.round(t.damage).toLocaleString());
+	label("kills", t.kills.toLocaleString());
+	label("typexp", Math.floor(g.xp[t.k]).toLocaleString());
 	for (let i = 0; i < 3; i++) {
 		const b = el(`tier${i}`) as HTMLButtonElement,
 			n = t.tiers[i],
@@ -402,7 +386,7 @@ function upgrades(t: Tower) {
 				path[Math.min(n, 4)] +
 				"<small>" +
 				details(t, i) +
-				" • " +
+				"</small><small class='tag'>" +
 				(n === 5 ? "MAX" : msg || `${g.price(t, i)} g`) +
 				"</small></div>";
 		if (b.dataset.last !== s) {
@@ -488,6 +472,10 @@ function hud() {
 				? btn("continue", "Continue freeplay", "Continue freeplay")
 				: "") +
 			btn("again", "Play again", "Play again");
+		if (g.status === "Line breached") {
+			panel.classList.add("failed");
+			panel.innerHTML = `<div class="verdict"><span>PRODUCTION LINE BREACHED</span><h1>FAILED</h1><p>Wave ${g.wave} <strong> / </strong> ${g.towers.reduce((n, t) => n + t.kills, 0).toLocaleString()} recycled</p>${btn("again", "Play again", "↻  Play again")}</div>`;
+		}
 		el("again").onclick = restart;
 		if (el("continue"))
 			el("continue").onclick = () => {
@@ -576,7 +564,27 @@ Object.assign(window, { state: () => g });
 engine.runRenderLoop(() => {
 	clock.advance(g, Math.min(engine.getDeltaTime(), 250));
 	audio();
-	world.move(prefs.motion ? 0 : g.tick / 30);
+	world.move(prefs.motion ? 0 : g.tick / 30, g.chill > 0);
+	const spot = Vector3.Project(
+		new Vector3(13, 0, -35),
+		Matrix.Identity(),
+		world.cam.getTransformationMatrix(),
+		world.cam.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight),
+	);
+	chill.style.left = `${spot.x}px`;
+	chill.style.top = `${spot.y}px`;
+	chill.hidden =
+		!!g.status ||
+		spot.x < 45 ||
+		spot.x > canvas.clientWidth - 45 ||
+		spot.y < 85 ||
+		spot.y > canvas.clientHeight - 50;
+	chill.disabled = !!g.chill || g.cash < g.rent;
+	chill.classList.toggle("active", !!g.chill);
+	label(
+		"chill",
+		g.chill ? `❄ CHILL · ${Math.ceil(g.chill / 30)}s` : `❄ CHILL • ${g.rent} g`,
+	);
 	draw(
 		g.towers.map((t) => {
 			const start = cosmetic.get(t.id);

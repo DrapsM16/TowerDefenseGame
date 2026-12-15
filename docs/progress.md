@@ -10,3 +10,4 @@
 - 9. Synthesize adaptive audio and mechanical feedback with Web Audio. Browser checks include saved mutes and motion controls.
 - 10. Tune late waves, instance repeated parts, ship standalone HTML builder and verify the full campaign. See docs/verification.md.
 - 11. Replace mixed enemies with nested Benchy hulls, add 100 rounds and freeplay, manual blueprint research and hybrid tower XP. Version 1 saves carry XP and equivalent research into a new match.
+- 12. Added four machines and the Chill Zone. The fixed-step game owns rental duration and pricing. The battlefield and offscreen portrait camera share Babylon tower geometry definitions. Browser tests exercise the research dialog and defeat overlay.

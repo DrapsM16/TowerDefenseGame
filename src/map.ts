@@ -27,6 +27,7 @@ export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export function fits(p: Point, others: Point[]) {
 	return (
 		p.x >= 5 &&
+		!(p.x < 22 && p.y > 26 && p.y < 44) &&
 		p.x <= 115 &&
 		p.y >= 12 &&
 		p.y <= 68 &&

@@ -46,6 +46,44 @@ export function models(w: ReturnType<typeof art>) {
 			disk(metal, 0, 0, 3.25, 0.68, 0.35, head);
 			box(white, 2.08, 0, 1.5, 1.6, 0.9, 1, head);
 			box(ink, 2.9, 0, 1.5, 0.48, 1.4, 1.2, head);
+		} else if (t.k === 4) {
+			for (const y of [-0.85, 0.85]) {
+				disk(ink, -0.58, y, 1, 0.83, 2.4, head);
+				disk(c, -0.58, y, 1.1, 0.86, 1.57, head);
+				disk(white, -0.58, y, 2.32, 0.53, 0.35, head);
+				box(c, 1.25, y * 0.72, 0.74, 2.45, 0.95, 0.95, head);
+				box(ink, 2.45, y * 0.72, 0.74, 0.5, 1.12, 1.15, head);
+			}
+		} else if (t.k === 5) {
+			disk(white, 0, 0, 0.7, 0.53, 2, head);
+			box(ink, 0, 0, 1.8, 1.65, 3.93, 1.61, head);
+			box(c, 0.86, 0, 1.8, 0.21, 3.55, 1.12, head);
+			box(white, 0.99, 0, 1.85, 0.13, 2.9, 0.25, head);
+			for (const i of [-1, 1]) box(c, 0, i * 1.87, 1.91, 1.9, 0.4, 2.35, head);
+			disk(gold, 0, 0, 2.82, 0.36, 0.48, head);
+		} else if (t.k === 6) {
+			disk(ink, 0, 0, 1.25, 0.77, 3.2, head);
+			for (let i = 0; i < 4; i++)
+				disk(
+					i % 2 ? c : "899eff",
+					0,
+					0,
+					0.22 + i * 0.62,
+					1.65 - i * 0.15,
+					0.37,
+					head,
+				);
+			disk(white, 0, 0, 2.99, 0.96, 0.64, head);
+			disk("28eafc", 0, 0, 3.44, 0.6, 0.36, head);
+		} else if (t.k === 7) {
+			box(ink, 0, 0, 0.65, 2.85, 2.8, 1.9, head);
+			for (const y of [-1.33, 1.33]) box(c, 0, y, 0.85, 3.16, 0.44, 2.47, head);
+			disk(c, 0, 0, 2.48, 1, 2.34, head).rotation.x = 1.57;
+			for (const y of [-1.13, 1.13]) {
+				disk(ink, 0, y, 2.48, 1.36, 0.27, head).rotation.x = 1.57;
+				disk(white, 0, y * 1.18, 2.48, 0.52, 0.25, head).rotation.x = 1.57;
+			}
+			box(gold, 1.5, 0, 0.85, 0.3, 1.54, 0.45, head);
 		} else {
 			for (const y of [-0.95, 0.95]) {
 				for (const x of [-1.19, 1.19])

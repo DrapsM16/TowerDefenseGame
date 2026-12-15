@@ -1,3 +1,4 @@
+import { names } from "./towers";
 import { allowed, unlock } from "./paths";
 import { dist } from "./map";
 import { range } from "./towers";
@@ -16,14 +17,26 @@ export class Game {
 		this.lives = [200, 150, 100, 1][i];
 		this.cash = [750, 650, 600, 550][i];
 	}
+	chill = 0;
+	rentals = 0;
+	get rent() {
+		return 100 + this.rentals * 75;
+	}
+	coolBend() {
+		if (this.chill || this.status || this.cash < this.rent) return false;
+		this.cash -= this.rent;
+		this.rentals++;
+		this.chill = 450;
+		return true;
+	}
 	target = 40;
 	freeplay = false;
 	fraction = 0;
-	plans = Array.from({ length: 4 }, () => [0, 0, 0]);
-	work = [0, 0, 0, 0];
-	investment = [0, 0, 0, 0];
-	lastXP = [0, 0, 0, 0];
-	lifetime = [0, 0, 0, 0];
+	plans = Array.from({ length: names.length }, () => [0, 0, 0]);
+	work = names.map(() => 0);
+	investment = names.map(() => 0);
+	lastXP = names.map(() => 0);
+	lifetime = names.map(() => 0);
 	events: Event[] = [];
 	pay(n: number) {
 		this.fraction +=
@@ -56,7 +69,7 @@ export class Game {
 				pool * (0.6 * share + 0.4 * (output ? this.work[i] / output : share))
 			);
 		});
-		for (let i = 0; i < 4; i++) {
+		for (let i = 0; i < names.length; i++) {
 			this.xp[i] += this.lastXP[i];
 			this.lifetime[i] += this.lastXP[i];
 		}
@@ -145,12 +158,19 @@ export class Game {
 		for (const t of this.towers)
 			if (!t.left || t.path >= 0) this.investment[t.k] += t.spent;
 		combat(this);
+		if (this.chill) this.chill--;
 		if (this.lives <= 0) {
 			this.status = "Line breached";
 			this.paused = true;
 			return;
 		}
 		if (this.enemies.length || this.pending.length) return;
+		for (const t of this.towers)
+			if (t.k === 7 && !t.left) {
+				const bonus = (t.tiers[2] === 5 ? 150 : 12) + t.tiers[0] * 6;
+				this.pay(bonus);
+				if (!this.sandbox) this.work[7] += bonus;
+			}
 		this.reward();
 		this.fx = [];
 		this.trails = [];
@@ -163,7 +183,7 @@ export class Game {
 			this.status = "Shipment secured";
 		else if (this.auto) this.play();
 	}
-	xp = [0, 0, 0, 0];
+	xp = names.map(() => 0);
 	enemies: Enemy[] = [];
 	fx: Fx[] = [];
 	trails: (Point & { life: number; id: number })[] = [];

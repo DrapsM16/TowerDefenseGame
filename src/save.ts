@@ -1,4 +1,4 @@
-import { tower } from "./towers";
+import { names, tower } from "./towers";
 import { enemy } from "./combat";
 import { Game } from "./sim";
 export const slot =
@@ -6,7 +6,13 @@ export const slot =
 		? "1"
 		: localStorage.getItem("guest") || "1";
 export function encode(g: Game) {
-	return JSON.stringify({ version: 2, hash: g.hash(), data: g });
+	return JSON.stringify({ version: 3, hash: g.hash(), data: g });
+}
+function legacyHash(data: object) {
+	let h = 0;
+	for (const c of JSON.stringify(data))
+		h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+	return h >>> 0;
 }
 export function decode(text: string) {
 	const { version, data, hash } = JSON.parse(text),
@@ -25,17 +31,18 @@ export function decode(text: string) {
 			checksum = Math.imul(checksum ^ ch.charCodeAt(0), 16777619);
 		if (checksum >>> 0 !== hash) throw Error("Invalid legacy save");
 		g.playerXP = data.playerXP;
-		g.xp = [...data.xp];
-		g.lifetime = [...data.xp];
-		g.plans = g.xp.map((x) =>
+		g.xp = [...data.xp, 0, 0, 0, 0];
+		g.lifetime = [...g.xp];
+		g.plans = (data.xp as number[]).map((x) =>
 			[0, 1, 2].map(
 				() => [0, 25, 100, 260, 550].filter((cost) => x >= cost).length,
 			),
 		);
+		g.plans.push(...names.slice(4).map(() => [0, 0, 0]));
 		return g;
 	}
 	if (
-		version !== 2 ||
+		![2, 3].includes(version) ||
 		!data ||
 		Object.keys(data).some((k) => !Object.hasOwn(g, k))
 	)
@@ -53,14 +60,16 @@ export function decode(text: string) {
 	const int = (n: number, max: number) =>
 		Number.isInteger(n) && n >= 0 && n <= max;
 	if (
-		!shape(data, g) ||
+		!shape(version === 2 ? { ...data, chill: 0, rentals: 0 } : data, g) ||
+		(version === 3 &&
+			(!int(data.chill, 450) || !int(data.rentals, Number.MAX_SAFE_INTEGER))) ||
 		!["", "Shipment secured", "Line breached"].includes(data.status) ||
 		data.towers.length > 500 ||
 		data.enemies.length > 50000 ||
 		data.towers.some(
 			(t: ReturnType<typeof tower>) =>
 				!shape(t, tower({ x: 0, y: 0 }, 0, 1)) ||
-				!int(t.k, 3) ||
+				!int(t.k, names.length - 1) ||
 				!int(t.mode, 8) ||
 				!t.tiers.every((n) => int(n, 5)),
 		) ||
@@ -70,19 +79,19 @@ export function decode(text: string) {
 		) ||
 		!data.pending.every((n: number) => int(n, 4313) && n % 100 < 14) ||
 		![40, 60, 80, 100].includes(data.target) ||
-		data.plans.length !== 4 ||
+		data.plans.length !== (version === 2 ? 4 : names.length) ||
 		data.plans.some(
 			(row: number[]) =>
 				!Array.isArray(row) || row.length !== 3 || row.some((n) => !int(n, 5)),
 		) ||
 		![data.work, data.investment, data.lifetime, data.lastXP].every(
-			(row) => row.length === 4 && row.every(Number.isFinite),
+			(row) => row.length === data.plans.length && row.every(Number.isFinite),
 		) ||
 		!data.xp.every(Number.isFinite) ||
 		data.fx.some(
 			(f: Game["fx"][number]) =>
 				!f ||
-				!int(f.k, 2) ||
+				!int(f.k, names.length - 1) ||
 				!shape(f.a, { x: 0, y: 0 }) ||
 				!shape(f.b, { x: 0, y: 0 }) ||
 				!Number.isFinite(f.life),
@@ -94,17 +103,24 @@ export function decode(text: string) {
 		throw Error("Invalid data");
 	Object.assign(g, data);
 	if (
-		g.hash() !== hash ||
+		(version === 2 ? legacyHash(data) : g.hash()) !== hash ||
 		g.sandbox ||
 		!Number.isInteger(g.wave) ||
 		g.wave < 0 ||
 		g.wave > Number.MAX_SAFE_INTEGER ||
-		g.xp.length !== 4 ||
+		g.xp.length !== g.plans.length ||
 		!Array.isArray(g.towers) ||
-		g.towers.some((t) => t.tiers.length !== 3 || t.k < 0 || t.k > 3) ||
+		g.towers.some(
+			(t) => t.tiers.length !== 3 || t.k < 0 || t.k >= names.length,
+		) ||
 		![1, 2, 3].includes(g.speed)
 	)
 		throw Error("Invalid backup");
+	if (version === 2) {
+		for (const row of [g.work, g.investment, g.lifetime, g.lastXP, g.xp])
+			row.push(0, 0, 0, 0);
+		g.plans.push(...names.slice(4).map(() => [0, 0, 0]));
+	}
 	return g;
 }
 let db: IDBDatabase | undefined;
