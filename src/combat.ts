@@ -218,9 +218,15 @@ export function activate(g: Game, t: Tower) {
 	if (!g.running || g.paused || t.cd || !ready(t)) return;
 	if (t.k === 2 && t.tiers[0] === 5) {
 		for (const e of g.enemies) e.freeze = e.k >= 10 ? 20 : 110;
-	} else if (t.k === 3 && t.tiers[1] === 5) t.active = 240;
-	else return;
-	t.cd = 750;
+	} else if (t.k === 3 && t.tiers[1] === 5) {
+		t.active = 240;
+		if (t.focus < 2) {
+			t.focus = Math.max(0, t.focus) + 1;
+			g.cash += 2000;
+			if (!g.sandbox) g.work[3] += 2000;
+		}
+	} else return;
+	t.cd = t.k === 3 ? 1800 : 750;
 }
 function attack(g: Game, t: Tower) {
 	if (!ready(t)) return;

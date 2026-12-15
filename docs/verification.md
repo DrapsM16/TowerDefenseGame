@@ -27,4 +27,16 @@ Run `node --import tsx tests/balance.ts` with each of the environment variables 
 
 All seven losses occurred on wave 100. Early farm investment bought more late machines but sometimes took a prime site from the best damage dealer. These are deterministic strategy comparisons. They cannot predict human win rates. Test the difficulty curve with new players, especially the spike at 100. All timings use game ticks. Fast forward shortens wall time.
 
-For an unupgraded Recycler the first three waves pay 60 g combined. Waves 4 through 16 pay another 520 g, reaching 580 g against 550 g invested. A mature 5-0-2 Recycler makes 380 g per wave before a maximum of 120 g from shell recovery. The ceiling applies per machine and the fifth tier is unique per path.
+For an unupgraded Recycler the first three waves pay 60 g combined. Waves 4 through 16 pay another 520 g, reaching 580 g against 550 g invested. A mature 5-0-2 Recycler makes 1,200 g per wave before a maximum of 120 g from shell recovery. The ceiling applies per machine and the fifth tier is unique per path.
+
+## Tier 5 Recycler comparison
+
+Run SAVE_FARM=1 FARM_PATH=0 node --import tsx tests/balance.ts and repeat with 1 and 2. From wave 42 the script defers extra lasers until buying tier five. It collects every wave and activates the Lab whenever available. The last two columns give final tiers and the first wave starting with tier five. Each path reached tier five in all 24 runs targeting 80 or 100 and none targeting 40 or 60.
+
+| Path | Wins / 48 | First tier five | Mean collected including abilities in 100-wave attempts |
+|---|---:|---:|---:|
+| 502 | 44 | 60–77 | 59,023 g |
+| 250 | 46 | 54–72 | 61,155 g |
+| 205 | 44 | 59–69 | 62,185 g |
+
+Gross income excludes purchases and discounts. Late failure is possible even with money left because the script caps placements. These averages assume perfect collection and activation.

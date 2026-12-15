@@ -86,7 +86,7 @@ export const paths = [
 			"Reclaim",
 			"Refinery",
 			"Closed Loop",
-			"One poop per 10 nearby shells • max 6 bonus per wave",
+			"4× production • +20 g per 10 nearby shells (max 120 g/wave)",
 		],
 		[
 			"Inspection Module",
@@ -94,7 +94,7 @@ export const paths = [
 			"Machine vision",
 			"Permanent ID",
 			"Material Lab",
-			"Extra poop every 3s (max 8) • double damage active for 8s",
+			"Activate for 2,000 g (60s cooldown, max twice/wave) + 8s double damage • +20 g/3s (max 160 g/wave)",
 		],
 		[
 			"Bulk feed",
@@ -102,7 +102,7 @@ export const paths = [
 			"Exchange",
 			"Freight",
 			"Supply Chain",
-			"Extra poop per nearby machine (max 8) • 20% discount",
+			"+860 g/wave • +20 g per neighbour (max 160 g) • 20% discount",
 		],
 	],
 	[

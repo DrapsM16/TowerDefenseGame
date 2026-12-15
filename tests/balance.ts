@@ -1,4 +1,5 @@
 // Deterministic comparison. Same construction priority on each factory, no sandbox perks.
+import { activate } from "../src/combat";
 import { Game } from "../src/sim";
 import { fits, maps, terrain, dist } from "../src/map";
 import { heroes } from "../src/towers";
@@ -31,7 +32,8 @@ for (let m = 0; m < 4; m++) {
 			g.recruit(next());
 			g.place(next(), 0);
 			let leak = 0,
-				earned = 0;
+				earned = 0,
+				firstFive = 0;
 			for (let w = 1; w <= goal; w++) {
 				for (const k of process.env.NO_FARM
 					? [1, 2, 9]
@@ -53,19 +55,41 @@ for (let m = 0; m < 4; m++) {
 					}
 				for (const t of g.towers) {
 					if (t.k >= 10) continue;
-					const side = t.k === 3 ? 0 : 2;
-					for (const p of [0, 0, 2, 2, side, side, side]) {
+					const side = t.k === 3 ? Number(process.env.FARM_PATH ?? 0) : 2;
+					for (const p of [
+						0,
+						0,
+						t.k === 3 && side === 1 ? 1 : 2,
+						t.k === 3 && side === 1 ? 1 : 2,
+						side,
+						side,
+						side,
+					]) {
+						if (t.k === 3 && p !== side && t.tiers[p] >= 2) continue;
 						if (g.plans[t.k][p] === t.tiers[p]) g.research(t.k, p);
 						g.upgrade(t, p);
 					}
 				}
-				if (w > 24 && g.cash > 1500 && g.towers.length < (w > 80 ? 42 : 24))
+				const farm = g.towers.find((t) => t.k === 3);
+				if (farm?.tiers.includes(5)) firstFive ||= w;
+				const saving = process.env.SAVE_FARM && w >= 42 && !firstFive;
+				if (
+					!saving &&
+					w > 24 &&
+					g.cash > 1500 &&
+					g.towers.length < (w > 80 ? 42 : 24)
+				)
 					g.place(next(), 1);
 				const hp = g.lives;
 				g.play();
 				let ticks = 0;
 				while (!g.paused && ticks++ < 8000) {
 					if (g.enemies.some((e) => e.k >= 10)) g.special();
+					if (farm && farm.tiers[1] === 5 && !farm.cd) {
+						const before = g.cash;
+						activate(g, farm);
+						earned += g.cash - before;
+					}
 					g.step();
 				}
 				if (!leak && g.lives < hp) leak = w;
@@ -84,6 +108,8 @@ for (let m = 0; m < 4; m++) {
 					g.cash,
 					earned,
 					g.towers.length,
+					g.towers.find((t) => t.k === 3)?.tiers.join(""),
+					firstFive,
 				].join(","),
 			);
 		}

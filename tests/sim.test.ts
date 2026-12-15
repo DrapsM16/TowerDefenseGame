@@ -188,7 +188,7 @@ test("150 steps, 30 unique signatures and all six cross-path orders", () => {
 			for (let b = 0; b < 3; b++)
 				if (p !== b) {
 					const g = new Game();
-					g.cash = 10000;
+					g.cash = 30000;
 					g.sandbox = true;
 					const t = g.place(k === 8 ? { x: 73, y: 35 } : { x: 25, y: 23 }, k)!;
 					for (const i of [p, b, p, b, p, p, p]) assert.ok(g.upgrade(t, i));
@@ -196,7 +196,7 @@ test("150 steps, 30 unique signatures and all six cross-path orders", () => {
 					g.play();
 					activate(g, t);
 					if ((k === 2 && p === 0) || (k === 3 && p === 1))
-						assert.equal(t.cd, 750);
+						assert.equal(t.cd, t.k === 3 ? 1800 : 750);
 				}
 });
 import { decode, encode } from "../src/save";
@@ -262,7 +262,7 @@ test("100 rounds on a fresh profile, then optional freeplay", () => {
 test("boss warning spawns reinforcements and the Recycler grants one discount", () => {
 	const g = new Game();
 	g.sandbox = true;
-	g.cash = 10000;
+	g.cash = 30000;
 	const t = g.place({ x: 23, y: 23 }, 3)!;
 	for (let i = 0; i < 5; i++) g.upgrade(t, 2);
 	const b = g.place({ x: 30, y: 23 }, 0)!;
@@ -467,7 +467,7 @@ test("production ramps with retention and investment, with finite bonuses", () =
 	g.play();
 	g.pending = [];
 	g.step();
-	assert.equal(g.collect(r.id), 380);
+	assert.equal(g.collect(r.id), 1200);
 	g.play();
 	for (let i = 0; i < 100; i++) {
 		const e = g.spawn(0);
@@ -493,4 +493,25 @@ test("v3 profile expands to new machines without losing a match", () => {
 	assert.equal(copy.wave, 34);
 	assert.equal(copy.xp.length, 10);
 	assert.deepEqual(copy.inventory, [2, 0]);
+});
+test("mature supply contracts and capped lab payments", () => {
+	const g = new Game(),
+		r = g.place({ x: 44, y: 23 }, 3)!;
+	r.left = 0;
+	r.chain = 25;
+	r.tiers = [2, 0, 5];
+	g.produce(r, true);
+	assert.equal(g.collect(r.id), 1160);
+	r.tiers = [2, 5, 0];
+	g.play();
+	const cash = g.cash;
+	activate(g, r);
+	activate(g, r);
+	assert.equal(g.cash, cash + 2000);
+	assert.equal(r.cd, 1800);
+	for (let i = 0; i < 2; i++) {
+		r.cd = 0;
+		activate(g, r);
+	}
+	assert.equal(g.cash, cash + 4000);
 });

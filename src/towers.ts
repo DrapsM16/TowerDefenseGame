@@ -142,6 +142,8 @@ export function yieldCount(t: Tower) {
 		2 * Number(investment >= 5 && t.chain >= 25);
 	const capacity = Math.max(a, c);
 	return (
-		1 + a + c + maturity + (capacity >= 4 ? 3 : 0) + (capacity === 5 ? 3 : 0)
+		(1 + Math.min(a, 4) + Math.min(c, 4) + maturity + (capacity >= 4 ? 3 : 0)) *
+			(a === 5 ? 4 : 1) +
+		(c === 5 ? 43 : 0)
 	);
 }
