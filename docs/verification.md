@@ -52,3 +52,7 @@ The standard tests/balance.ts strategy with the adjusted ranges cleared 42 of 48
 The standard balance script cleared 58 of 72 map, wave and hero combinations, including every Easy and Medium run. This compares one automated strategy across maps. It does not establish that every Final challenge is beatable.
 
 Run npm test, npm run lint, npm run build and npm run standalone. With CHROME set to a Chromium executable and URL pointing to the standalone build, run the scripts in tests with Node (studio.mjs, full.mjs, factory.mjs, arcade.mjs, locations.mjs). The locations test advances an Easy run to its completion boundary to check medal persistence and stages upgraded towers to check tray controls.
+
+## Overdrive
+
+All 48 unit tests passed. Chromium exercised linked Print Farms, Factory Override, material selection, Direct Feed and diving in the standalone build. A v7 mid-wave save retained medal and XP data through migration and round-trip. The scripted strategy cleared all 24 combinations without leaks. This suggests further late-wave tuning is warranted.

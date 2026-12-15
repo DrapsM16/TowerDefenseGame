@@ -1,3 +1,6 @@
+import { prices } from "./catalog";
+import { initFarm, runFarms, demolish } from "./fleet";
+import { cast, type Zone, type Missile } from "./systems";
 import { names, heroLevel, yieldCount } from "./towers";
 import { allowed, unlock } from "./paths";
 import { dist, maps } from "./map";
@@ -27,18 +30,22 @@ export const powers = [
 export class Game {
 	onIncome?(chute: Point & { id: number }, grams: number): void;
 	onMachine?(k: number, tiers: number[]): void;
-	hero = 0;
+	hero = 1;
+	zones: Zone[] = [];
+	missiles: Missile[] = [];
+	prep = 0;
+	temperatures: number[] = [];
 	get champion() {
-		return this.towers.find((t) => t.k >= 12);
+		return this.towers.find((t) => t.k >= 12 && t.k < 15);
 	}
 	recruit(p: Point) {
 		const k = 12 + this.hero;
 		if (this.status || this.reason(p, k)) return false;
-		const t = tower(p, k, ++this.id);
-		t.spent = 300;
-		this.cash -= 300;
+		const t: Tower = tower(p, k, ++this.id);
+		t.spent = k === 13 ? 650 : 300;
+		this.cash -= t.spent;
 		if (this.running) {
-			t.price = 300;
+			t.price = t.spent;
 			t.left = t.duration = 45;
 		}
 		this.towers.push(t);
@@ -56,13 +63,11 @@ export class Game {
 			this.status
 		)
 			return false;
+		if (t.k === 13) return cast(this, t, 0);
 		if (t.k === 12) t.active = 180;
 		else
 			for (const e of this.enemies)
-				if (t.k === 13) {
-					e.identified = true;
-					e.mark = 240;
-				} else e.freeze = Math.max(e.freeze, e.k >= 10 ? 21 : 60);
+				e.freeze = Math.max(e.freeze, e.k >= 10 ? 21 : 60);
 		t.cd = 900;
 		this.onMachine?.(t.k, [5, 5, 5]);
 		return true;
@@ -196,6 +201,13 @@ export class Game {
 		}
 		if (!finish && b === 5 && bin.age <= 720 && bin.age % 90 === 0)
 			this.drop(t, 1);
+		if (
+			finish &&
+			this.towers.some(
+				(q) => q.k === 19 && q.tiers[1] >= 4 && dist(q, t) <= range(t),
+			)
+		)
+			this.drop(t, 1);
 		if (finish && c === 5)
 			this.drop(
 				t,
@@ -298,15 +310,16 @@ export class Game {
 		return Math.round(cost[k] * this.discount(p));
 	}
 	price(t: Tower, p: number) {
-		const prices =
-			t.k === 3
+		const costs =
+			prices[t.k]?.[p] ??
+			(t.k === 3
 				? p === 1
 					? [200, 325, 800, 1550, 12000]
 					: [250, 300, 850, 1750, p === 0 ? 19500 : 15750]
 				: t.k === 7
 					? [175, 300, 700, 1650, 3700]
-					: [75, 180, 500, 1450, 4000];
-		return Math.round(prices[t.tiers[p]] * this.discount(t));
+					: [75, 180, 500, 1450, 4000]);
+		return Math.round(costs[t.tiers[p]] * this.discount(t));
 	}
 	lock(t: Tower, p: number) {
 		return t.left
@@ -362,6 +375,12 @@ export class Game {
 			);
 			this.delay = 0;
 		}
+		if (this.prep) {
+			while (this.prep > 0) {
+				this.prep--;
+				runFarms(this, true);
+			}
+		}
 		this.running = true;
 		this.paused = false;
 	}
@@ -380,7 +399,8 @@ export class Game {
 			this.delay = Math.max(3, Math.ceil(24 / (1 + this.wave * 0.022)));
 		}
 		for (const t of this.towers)
-			if (t.k < 12 && (!t.left || t.path >= 0)) this.investment[t.k] += t.spent;
+			if ((t.k < 12 || t.k >= 17) && (!t.left || t.path >= 0))
+				this.investment[t.k] += t.spent;
 		for (const t of this.towers) this.produce(t);
 		combat(this);
 		if (this.chill) this.chill--;
@@ -407,11 +427,16 @@ export class Game {
 		if (hero && !hero.left) {
 			hero.xp++;
 			const lv = heroLevel(hero);
-			hero.tiers = [Math.floor(lv / 3), Math.floor(lv / 4), Math.floor(lv / 2)];
+			hero.tiers =
+				hero.k === 13
+					? [Math.floor(lv / 4), Math.floor(lv / 5), Math.floor(lv / 4)]
+					: [Math.floor(lv / 3), Math.floor(lv / 4), Math.floor(lv / 2)];
 		}
 		this.reward();
 		this.fx = [];
 		this.trails = [];
+		this.missiles = [];
+		this.prep = this.towers.some((t) => t.k === 17) ? 150 : 0;
 		this.cleared = this.wave;
 		this.running = false;
 		this.pay(75 + Math.min(100, this.wave) * 3);
@@ -471,16 +496,18 @@ export class Game {
 		const error = terrain(p, this.map, k);
 		if (error) return error;
 		if (!fits(p, [...this.towers, ...this.fixtures], this.map, k))
-			return k === 3 || k === 7
+			return k === 3 || k === 7 || k === 17
 				? "Large base · needs 4× the floor area"
 				: "Clear the belt, machines and edges";
 		if (k >= 12 && k < 15)
 			return this.champion
 				? "Hero already deployed"
-				: this.cash < 300
-					? "Need 300 g"
+				: this.cash < (k === 13 ? 650 : 300)
+					? k === 13
+						? "Need 650 g"
+						: "Need 300 g"
 					: "";
-		if (k >= 15)
+		if (k >= 15 && k < 17)
 			return this.sandbox || this.inventory[k - 15]
 				? ""
 				: "Buy an ability first";
@@ -488,22 +515,26 @@ export class Game {
 	}
 	place(p: Point, k: number) {
 		if (!cost[k] || this.reason(p, k)) return;
-		const t = tower(p, k, ++this.id);
+		const t: Tower = tower(p, k, ++this.id);
 		t.spent = this.base(p, k);
 		if (this.running) {
 			t.left = t.duration = 45;
 			t.price = t.spent;
 		}
 		this.cash -= t.spent;
+		if (k === 17) initFarm(this, t);
+		if (k === 18) t.origin = { ...p };
 		this.towers.push(t);
 		return t;
 	}
 	sell(t: Tower) {
 		if (!t.left && this.towers.includes(t)) {
 			if (this.bins[t.id]?.count) return;
+			if (t.k === 17) demolish(this, t);
 			delete this.bins[t.id];
 			this.cash += Math.floor(t.spent * 0.7);
 			this.towers = this.towers.filter((q) => q !== t);
+			this.enemies = this.enemies.filter((e) => !e.dead);
 		}
 	}
 	tick = 0;
@@ -529,6 +560,16 @@ export class Game {
 export class Clock {
 	remainder = 0;
 	advance(g: Game, ms: number) {
+		if (g.prep && !g.status && !g.running) {
+			this.remainder += ms * 30;
+			while (this.remainder >= 1000 && g.prep) {
+				this.remainder -= 1000;
+				g.prep--;
+				runFarms(g, true);
+			}
+			if (!g.prep) this.remainder = 0;
+			return;
+		}
 		if (g.paused) return;
 		this.remainder += ms * 30 * g.speed;
 		while (this.remainder >= 999.999999 && !g.paused) {

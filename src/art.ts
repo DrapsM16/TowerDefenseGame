@@ -31,6 +31,9 @@ export const ink = "203249",
 		"40e4ff",
 		"ee73cf",
 		"6ce9ff",
+		"ffb43b",
+		"20e4d2",
+		"ff5932",
 	];
 export function art(scene: Scene, miniature = false, map = 0, controls = true) {
 	const layout = maps[map],
@@ -187,8 +190,8 @@ export function art(scene: Scene, miniature = false, map = 0, controls = true) {
 	}
 	function point(e: MouseEvent) {
 		const ray = scene.createPickingRay(
-			e.offsetX,
-			e.offsetY,
+			e.clientX - canvas.getBoundingClientRect().left,
+			e.clientY - canvas.getBoundingClientRect().top,
 			Matrix.Identity(),
 			cam,
 		);
@@ -713,9 +716,33 @@ export function art(scene: Scene, miniature = false, map = 0, controls = true) {
 		disk(white, 19, y, 1.4, 1, 0.38);
 		return disk("25edff", 19, y, 1.95, 0.78, 0.76);
 	});
-	function move(t: number, active = false) {
+	function move(
+		t: number,
+		active = false,
+		reverse = false,
+		temps: number[] = [],
+	) {
 		bubbles.forEach((m, i) => {
-			m.scaling.setAll(0.65 + 0.42 * Math.sin(t * 3 + i * 7));
+			let n = i,
+				idx = 0;
+			while (
+				idx < layout.pools.length - 1 &&
+				n >= layout.pools[idx].rim.length * 2
+			) {
+				n -= layout.pools[idx].rim.length * 2;
+				idx++;
+			}
+			const heat = temps[idx] ?? 0;
+			m.material = mat(
+				heat > 70
+					? "ffffa0"
+					: heat > 30
+						? "ffda47"
+						: i % 2
+							? "ffe060"
+							: "ff6624",
+			);
+			m.scaling.setAll(0.65 + heat * 0.012 + 0.42 * Math.sin(t * 3 + i * 7));
 		});
 		for (const fan of fans) fan.rotation.y = t * 3;
 		ice.material = mat(active ? "33dafa.48" : "008eb5.13");
@@ -725,10 +752,14 @@ export function art(scene: Scene, miniature = false, map = 0, controls = true) {
 			m.material = mat(active && Math.sin(t * 8) > 0 ? "ffffff" : "1ccced");
 
 		arrows.forEach((g, i) => {
-			const d = ((i * length) / arrows.length + t * 3) % length,
+			const d =
+					((i * length) / arrows.length +
+						(((reverse ? -1 : 1) * t * 3) % length) +
+						length) %
+					length,
 				a = at(d);
 			g.position.set(a.x, 0, -a.y);
-			g.rotation.y = angle(d);
+			g.rotation.y = angle(d) + (reverse ? Math.PI : 0);
 		});
 	}
 	resize();

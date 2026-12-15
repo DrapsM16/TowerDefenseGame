@@ -34,7 +34,7 @@ try {
 	await p.setViewportSize({ width: 1280, height: 720 });
 	await p.click("#library");
 	await p.waitForSelector("#catalog img[data-loaded]");
-	assert.equal(await p.locator("#catalog button").count(), 12);
+	assert.equal(await p.locator("#catalog button").count(), 8);
 	await shot("catalog");
 	await p.click("#tab10");
 	await p.waitForSelector("#bp15");

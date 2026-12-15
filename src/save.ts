@@ -1,5 +1,5 @@
 import { maps, at } from "./map";
-import { names, tower } from "./towers";
+import { names, tower, type Tower } from "./towers";
 import { enemy } from "./combat";
 import { Game } from "./sim";
 export const slot =
@@ -7,7 +7,7 @@ export const slot =
 		? "1"
 		: localStorage.getItem("guest") || "1";
 export function encode(g: Game) {
-	return JSON.stringify({ version: 7, hash: g.hash(), data: g });
+	return JSON.stringify({ version: 8, hash: g.hash(), data: g });
 }
 function legacyHash(data: object) {
 	let h = 0;
@@ -61,7 +61,7 @@ export function decode(text: string) {
 		return g;
 	}
 	if (
-		![2, 3, 4, 5, 6, 7].includes(version) ||
+		![2, 3, 4, 5, 6, 7, 8].includes(version) ||
 		!data ||
 		Object.keys(data).some((k) => !Object.hasOwn(g, k))
 	)
@@ -98,14 +98,7 @@ export function decode(text: string) {
 	)
 		throw Error("Invalid inventory");
 	if (
-		!shape(
-			version < 4
-				? { ...g, ...data, map: 0, bins: {} }
-				: version < 7
-					? { ...data, medals: g.medals }
-					: data,
-			g,
-		) ||
+		!shape(version < 8 ? { ...g, ...data } : data, g) ||
 		(version >= 7 &&
 			(data.medals.length !== maps.length ||
 				!data.medals.every((n: number) => int(n, 15)))) ||
@@ -130,8 +123,13 @@ export function decode(text: string) {
 		data.towers.some(
 			(t: ReturnType<typeof tower>) =>
 				!shape(t, tower({ x: 0, y: 0 }, 0, 1)) ||
-				!(int(t.k, version >= 5 ? 11 : 9) || t.k === 12 + data.hero) ||
+				!(
+					int(t.k, version >= 5 ? 11 : 9) ||
+					(version === 8 && t.k >= 17 && int(t.k, 19)) ||
+					t.k === 12 + data.hero
+				) ||
 				("landing" in t && !int(t.landing as number, 5000)) ||
+				!validSetup(t, data.map ?? 0) ||
 				!int(t.mode, 8) ||
 				!t.tiers.every((n) => int(n, 5)),
 		) ||
@@ -148,7 +146,9 @@ export function decode(text: string) {
 					? 8
 					: version === 4
 						? 10
-						: names.length) ||
+						: version < 8
+							? 12
+							: names.length) ||
 		data.plans.some(
 			(row: number[]) =>
 				!Array.isArray(row) || row.length !== 3 || row.some((n) => !int(n, 5)),
@@ -160,7 +160,7 @@ export function decode(text: string) {
 		data.fx.some(
 			(f: Game["fx"][number]) =>
 				!f ||
-				!int(f.k, 14) ||
+				!int(f.k, 19) ||
 				!shape(f.a, { x: 0, y: 0 }) ||
 				!shape(f.b, { x: 0, y: 0 }) ||
 				!Number.isFinite(f.life),
@@ -172,17 +172,32 @@ export function decode(text: string) {
 		throw Error("Invalid data");
 	Object.assign(g, data);
 	if (
-		(version < 7 ? legacyHash(data) : g.hash()) !== hash ||
+		(version < 8 ? legacyHash(data) : g.hash()) !== hash ||
 		g.sandbox ||
 		!Number.isInteger(g.wave) ||
 		g.wave < 0 ||
 		g.wave > Number.MAX_SAFE_INTEGER ||
 		g.xp.length !== g.plans.length ||
 		!Array.isArray(g.towers) ||
-		g.towers.some((t) => t.tiers.length !== 3 || t.k < 0 || t.k > 14) ||
+		g.towers.some((t) => t.tiers.length !== 3 || t.k < 0 || t.k > 19) ||
 		![1, 2, 3].includes(g.speed)
 	)
 		throw Error("Invalid backup");
+	if (version === 8) {
+		const point = (p: unknown) =>
+			shape(p as Record<string, unknown>, { x: 0, y: 0 });
+		if (
+			!int(g.prep, 150) ||
+			g.zones.length > 180 ||
+			g.zones.some(
+				(z) => !point(z) || !int(z.life, 600) || !Number.isFinite(z.power),
+			) ||
+			g.missiles.some(
+				(m) => !point(m) || !int(m.life, 105) || !Number.isFinite(m.power),
+			)
+		)
+			throw Error("Invalid moving entities");
+	}
 	if (version < 4) {
 		g.credits = 0;
 		g.fixtures = [];
@@ -190,7 +205,7 @@ export function decode(text: string) {
 		g.map = 0;
 		g.bins = {};
 	}
-	if (version < 5) {
+	if (version < 8) {
 		const extension = names.slice(g.plans.length);
 		for (const row of [g.work, g.investment, g.lifetime, g.lastXP, g.xp])
 			row.push(...extension.map(() => 0));
@@ -264,4 +279,43 @@ export function save(g: Game) {
 			res();
 		};
 	});
+}
+function validSetup(t: Tower, map: number) {
+	const position = (v: { x: number; y: number }) =>
+		v && Number.isFinite(v.x) && Number.isFinite(v.y);
+	if (
+		t.landing !== undefined &&
+		t.landing >= maps[map].route.length &&
+		t.k === 17
+	)
+		return false;
+	if (
+		t.timers &&
+		(!Array.isArray(t.timers) ||
+			t.timers.length !== 3 ||
+			!t.timers.every(Number.isFinite))
+	)
+		return false;
+	if (t.patrol && (!Array.isArray(t.patrol) || !t.patrol.every(position)))
+		return false;
+	if (t.k !== 17) return !t.squad;
+	const s = t.squad;
+	return (
+		!!s &&
+		Number.isFinite(s.bank) &&
+		Number.isFinite(s.progress) &&
+		Array.isArray(s.links) &&
+		Array.isArray(s.scrap) &&
+		s.scrap.every(position) &&
+		Array.isArray(s.bots) &&
+		s.bots.every(
+			(r) =>
+				position(r) &&
+				Number.isFinite(r.hp) &&
+				Array.isArray(r.hold) &&
+				["Titan", "Carrier", "Drone", "Mech", "Hive", "Mini", "Bot"].includes(
+					r.kind,
+				),
+		)
+	);
 }

@@ -117,10 +117,7 @@ test("hybrid XP, permanent unlock, sandbox isolation", () => {
 	g.investment[1] = 3;
 	g.work[0] = 1;
 	g.reward();
-	assert.deepEqual(
-		g.xp.map(Math.round),
-		[110, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-	);
+	assert.deepEqual(g.xp.map(Math.round), [110, 90, ...Array(18).fill(0)]);
 	assert.ok(g.research(0, 0));
 	assert.equal(decode(encode(g)).plans[0][0], 1);
 	g.sandbox = true;
@@ -183,17 +180,21 @@ test("authored waves, defeat, victory after last spawn", () => {
 });
 import { paths, allowed } from "../src/paths";
 import { activate } from "../src/combat";
-test("180 steps, 36 unique signatures and all six cross-path orders", () => {
-	assert.equal(paths.flat(1).length * 5, 180);
-	assert.equal(new Set(paths.flat(1).map((p) => p[4])).size, 36);
-	for (let k = 0; k < 12; k++)
+test("120 active steps, 24 unique signatures and all six cross-path orders", () => {
+	const active = [0, 1, 3, 5, 10, 17, 18, 19];
+	assert.equal(active.flatMap((k) => paths[k]).length * 5, 120);
+	assert.equal(
+		new Set(active.flatMap((k) => paths[k]).map((p) => p[4])).size,
+		24,
+	);
+	for (const k of active)
 		for (let p = 0; p < 3; p++)
 			for (let b = 0; b < 3; b++)
 				if (p !== b) {
 					const g = new Game();
-					g.cash = 30000;
+					g.cash = 120000;
 					g.sandbox = true;
-					const t = g.place(k === 8 ? { x: 73, y: 35 } : { x: 25, y: 24 }, k)!;
+					const t = g.place(k === 18 ? { x: 73, y: 35 } : { x: 25, y: 24 }, k)!;
 					for (const i of [p, b, p, b, p, p, p]) assert.ok(g.upgrade(t, i));
 					assert.ok(![0, 1, 2].some((i) => allowed(t, i)));
 					g.play();
@@ -265,7 +266,7 @@ test("100 rounds on a fresh profile, then optional freeplay", () => {
 test("boss warning spawns reinforcements and the Recycler grants one discount", () => {
 	const g = new Game();
 	g.sandbox = true;
-	g.cash = 30000;
+	g.cash = 120000;
 	const t = g.place({ x: 25, y: 24 }, 3)!;
 	for (let i = 0; i < 5; i++) g.upgrade(t, 2);
 	const b = g.place({ x: 34, y: 23 }, 0)!;
@@ -322,7 +323,7 @@ test("new towers save and apply control, scanning, corrosion and production", ()
 		const e = g.spawn(k === 5 ? pack(3, "C") : 3);
 		combat(g);
 		assert.ok(
-			[!!e.slow, !!e.scan && !!e.mark, !!e.corrosion, g.cash > 250][k - 4],
+			[!!e.slow, !!e.scan && !!e.scanned, !!e.corrosion, g.cash > 250][k - 4],
 		);
 		assert.equal(decode(encode(g)).towers[0].k, k);
 	}
@@ -345,7 +346,7 @@ test("v2 save expands research without resetting the match", () => {
 	);
 	assert.equal(restored.wave, 34);
 	assert.equal(restored.plans[1][1], 3);
-	assert.equal(restored.plans.length, 12);
+	assert.equal(restored.plans.length, 20);
 });
 import { maps } from "../src/map";
 import { samples } from "../src/voices";
@@ -450,10 +451,10 @@ test("heroes deploy once, gain levels, activate and save", () => {
 			g.step();
 		}
 		g.play();
-		const e = g.spawn(2);
+		const e = g.spawn(2, 32);
 		assert.ok(g.special());
 		assert.ok(!g.special());
-		assert.ok([g.champion!.active, e.mark, e.freeze][i]);
+		assert.ok([g.champion!.active, e.freeze, e.freeze][i]);
 		const copy = decode(encode(g));
 		assert.equal(copy.hero, i);
 		assert.equal(copy.champion!.xp, 8);
@@ -512,7 +513,7 @@ test("v3 profile expands to new machines without losing a match", () => {
 		hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
 	const copy = decode(JSON.stringify({ version: 3, data, hash: hash >>> 0 }));
 	assert.equal(copy.wave, 34);
-	assert.equal(copy.xp.length, 12);
+	assert.equal(copy.xp.length, 20);
 	assert.deepEqual(copy.inventory, [2, 0]);
 });
 test("mature supply contracts and capped lab payments", () => {
@@ -540,7 +541,7 @@ test("grab once, save during flight, land on the selected belt and trigger a son
 	const g = new Game();
 	g.cash = 2000;
 	const claw = g.place({ x: 25, y: 23 }, 10)!;
-	Object.assign(claw, { landing: 20 });
+	Object.assign(claw, { landing: 20, tiers: [0, 0, 3] });
 	const boat = g.spawn(9, 18),
 		boss = g.spawn(10, 19);
 	combat(g);
@@ -556,7 +557,7 @@ test("grab once, save during flight, land on the selected belt and trigger a son
 	h.place({ x: 19, y: 23 }, 11);
 	combat(h);
 	assert.equal(target.tow, 0);
-	assert.equal(target.hp, 6);
+	assert.equal(target.hp, 4);
 });
 test("scatter stays close and collects exactly once across saves", () => {
 	const g = new Game(),
@@ -573,6 +574,7 @@ test("scatter stays close and collects exactly once across saves", () => {
 });
 test("version 4 profiles keep heroes and XP with two added slots", () => {
 	const g = new Game();
+	g.hero = 0;
 	g.recruit({ x: 25, y: 23 });
 	g.xp[3] = 150;
 	for (const list of [
@@ -587,7 +589,7 @@ test("version 4 profiles keep heroes and XP with two added slots", () => {
 	const copy = decode(JSON.stringify({ version: 4, data: g, hash: g.hash() }));
 	assert.equal(copy.champion?.k, 12);
 	assert.equal(copy.xp[3], 150);
-	assert.equal(copy.plans.length, 12);
+	assert.equal(copy.plans.length, 20);
 });
 import { bendRadius, dist, terrain, footprint, fits } from "../src/map";
 test("each belt meets minimum centreline radius with clearance for both guides", () => {
@@ -612,6 +614,8 @@ test("arcade backups remap enemy progress and drop targets once", () => {
 	const claw = g.place({ x: 36, y: 17 }, 10)!;
 	Object.assign(claw, { landing: 72 });
 	g.spawn(1, 182);
+	for (const row of [g.xp, g.plans, g.work, g.lastXP, g.investment, g.lifetime])
+		row.length = 12;
 	const migrated = decode(
 		JSON.stringify({ version: 5, data: g, hash: g.hash() }),
 	);

@@ -17,10 +17,18 @@ const patches = [
 	[2830, 730, 0.22, 0.35, 0.14], // relay
 	[250, 550, 0.1, 0.2, 0.1],
 	[960, 560, 0.1, 0.3, 0.1],
+	[445, 116, 0.11, 0.19, 0.4],
+	[270, 980, 0.16, 0.05, 0.2],
+	[330, 62, 0.2, 0.38, 0.25],
 ];
 export function samples(k: number, tiers: number[], rate: number) {
 	const [a, b, c] = tiers,
-		[high, low, duration, noise, harmonic] = patches[k];
+		[high, low, duration, noise, harmonic] =
+			k === 17 && a >= 3
+				? [145, 42, 0.2, 0.38, 0.6]
+				: k === 17 && b >= 3
+					? [1320, 550, 0.09, 0, 0.12]
+					: patches[k];
 	const len = (duration * (1 + c * 0.09)) / (1 + b * 0.07);
 	const data = new Float32Array(Math.ceil(rate * (len + 0.08)));
 	let seed = 51 + k;

@@ -39,7 +39,7 @@ try {
 	await p.waitForFunction(() => window.state);
 	console.log("launch");
 	await p.waitForFunction(
-		() => document.querySelectorAll(".shop img[data-loaded]").length === 12,
+		() => document.querySelectorAll(".shop img[data-loaded]").length === 8,
 	);
 	assert.equal(await p.locator(".category").count(), 4);
 	await p.waitForFunction(
@@ -63,12 +63,12 @@ try {
 	for (const [k, x] of [
 		[0, 44],
 		[1, 57],
-		[2, 68],
+		[0, 68],
 	]) {
 		await click("buy" + k);
 		await map(x, 23);
 	}
-	assert.equal(await p.evaluate(() => state().cash), 100);
+	assert.equal(await p.evaluate(() => state().cash), 150);
 	await click("play");
 	await p.evaluate(() => {
 		const g = state();

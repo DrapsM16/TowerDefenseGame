@@ -29,7 +29,7 @@ export function home(
 		!g.status && (g.wave || g.towers.length || g.rentals || g.fixtures.length);
 	let index = g.map,
 		goal = g.target,
-		hero = g.hero;
+		hero = 1;
 	function front() {
 		lobby.innerHTML = `<section class="factoryHome"><h1 class="brand">DRAPS<span>LABS</span><br><b>DEFENSE</b></h1>
 <nav class="stations" aria-label="Factory stations">${stations.map(({ id, label, color }) => `<button id="${id}" aria-label="${label}" style="--stripe:#${color}"><b>${label}</b></button>`).join("")}</nav>
@@ -41,9 +41,17 @@ export function home(
 		if (active) get("resumeRun").onclick = leave;
 	}
 	function store() {
-		lobby.innerHTML = `<section class="terminal setup"><header><button id="back">‹ Back</button><h2>Ability shop</h2><strong>◆ ${g.credits} FC</strong></header><div class="products">${powers.map((item, i) => `<div><img alt="" data-model="${15 + i},0,0,0"><h3>${item.name} × ${g.inventory[i]}</h3><p>${item.description}</p><button id="order${i}" ${item.price > g.credits ? "disabled" : ""}>Buy • ${item.price} FC</button></div>`).join("")}</div><p>Each placement lasts one match. Finish a map to earn 50–125 Factory Credits.</p></section>`;
+		lobby.innerHTML = `<section class="terminal setup"><header><button id="back">‹ Back</button><h2>Ability shop</h2><strong>◆ ${g.credits} FC</strong></header><div class="products">${powers
+			.slice(0, 1)
+			.map(
+				(item, i) =>
+					`<div><img alt="" data-model="${15 + i},0,0,0"><h3>${item.name} × ${g.inventory[i]}</h3><p>${item.description}</p><button id="order${i}" ${item.price > g.credits ? "disabled" : ""}>Buy • ${item.price} FC</button></div>`,
+			)
+			.join(
+				"",
+			)}</div><p>Each placement lasts one match. Finish a map to earn 50–125 Factory Credits.</p></section>`;
 		get("back").onclick = front;
-		powers.forEach((_, i) => {
+		powers.slice(0, 1).forEach((_, i) => {
 			get(`order${i}`).onclick = () => {
 				if (g.purchase(i)) {
 					persist();
@@ -72,7 +80,7 @@ export function home(
 					? "Advanced · Snowbanks restrict placement. Build on the ice."
 					: index === 5
 						? "Expert · Shortest route. Build on the purple docks."
-						: "Orange pools accept Melt Pumps and Signal Hubs.";
+						: "Orange pools support Polymer Submersibles.";
 			waveNames.forEach((name, i) => {
 				get(`level${i}`).classList.toggle(
 					"completed",
@@ -85,9 +93,10 @@ export function home(
 			});
 
 			heroes.forEach((_, i) => {
+				get(`hero${i}`).hidden = i !== 1;
 				get(`hero${i}`).classList.toggle("on", i === hero);
 			});
-			get("heroInfo").textContent = `${heroes[hero].role} · 300 g to deploy`;
+			get("heroInfo").textContent = `${heroes[hero].role} · 650 g to deploy`;
 			maps.forEach((_, i) => {
 				get(`map${i}`).classList.toggle("on", i === index);
 				if (i < 4)

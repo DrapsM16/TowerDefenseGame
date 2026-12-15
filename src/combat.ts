@@ -1,3 +1,5 @@
+import { buff, corrupt, land, operate, updateSystems } from "./systems";
+import { heroLevel } from "./towers";
 import { at, dist, maps, type Point } from "./map";
 import type { Game } from "./sim";
 import { range, spec, type Tower } from "./towers";
@@ -47,6 +49,30 @@ export function enemy(code: number, id: number, w: number, d = 0, map = 0) {
 }
 export type Enemy = ReturnType<typeof enemy> & {
 	tow?: number;
+	hold?: number;
+	grabs?: number;
+	immunity?: number;
+	blocked?: boolean;
+	blocks?: number;
+	resist?: number;
+	squeeze?: number;
+	virus?: number;
+	converted?: boolean;
+	hacked?: number;
+	coat?: number;
+	burn?: number;
+	burner?: number;
+	dye?: number;
+	glue?: number;
+	sonar?: number;
+	drag?: number;
+	resonate?: number;
+	scanned?: boolean;
+	scanner?: number;
+	analysis?: number;
+	optic?: number;
+	crit?: number;
+	weak?: number;
 	fromX?: number;
 	fromY?: number;
 	hook?: number;
@@ -70,8 +96,8 @@ function event(g: Game, e: Enemy, kind: string) {
 	if (g.events.length < 90)
 		g.events.push({ x: e.x, y: e.y, k: e.k, life: 11, kind });
 }
-function credit(g: Game, t: Tower, n: number) {
-	if (t.k < 12 && n > 0 && !g.sandbox) {
+export function credit(g: Game, t: Tower, n: number) {
+	if ((t.k < 12 || t.k >= 17) && n > 0 && !g.sandbox) {
 		g.work[t.k] += n;
 		t.xp += n;
 	}
@@ -109,13 +135,73 @@ export function linked(g: Game, t: Tower) {
 export function hit(g: Game, t: Tower, e: Enemy, power: number, extra = true) {
 	if (e.dead) return;
 	const [, b, c] = t.tiers;
+	const sensor = e.scanner && g.towers.find((q) => q.id === e.scanner);
+	const analysis = e.scan || e.identified ? (e.analysis ?? 0) : 0;
+	const h = g.champion;
+	const lv = h?.k === 13 ? heroLevel(h) : 0;
+	const orig = power;
+	if (t.k === 0 && ((e.virus ?? 0) > 50 || e.coat)) power *= 1.3;
+	if (t.k === 1) {
+		if (lv) corrupt(g, e, 3);
+		if (e.dye === 9 && e.burn) {
+			e.dye = 0;
+			power *= 2.5;
+		}
+		for (const z of g.zones)
+			if (!z.mine && dist(z, e) < 3) z.life = Math.max(84, z.life);
+	}
+	if (t.k === 0 && e.coat) {
+		const spill = g.enemies.find((q) => q !== e && !q.dead && dist(e, q) < 2);
+		if (spill) {
+			spill.coat = 1;
+			spill.burn = 45;
+			spill.burner = e.burner;
+		}
+	}
+	if (e.glue) power *= 1.25;
+	if (e.resonate) power *= 1.25;
+	if (e.hold) {
+		const claw = g.towers.find((q) => q.id === e.hook);
+		power *= claw?.tiers[1] === 5 ? 1.5 : claw?.tiers[1] === 4 ? 1.25 : 1;
+	}
+	if (e.scan || e.identified)
+		power *= e.optic === 5 ? 1.35 : e.optic === 4 ? 1.2 : 1;
+	if (g.towers.some((q) => q.k === 5 && q.tiers[0] === 5 && q.active))
+		power *= e.k >= 10 ? 1.3 : 1.75;
+	if (
+		analysis >= 3 &&
+		((e.crit && e.k < 10) ||
+			(g.tick * 73 + e.id * 37 + t.id * 17) % 100 <
+				(e.weak ? 50 : analysis >= 4 ? 25 : 15))
+	) {
+		power *= e.k >= 10 ? 1.5 : analysis === 5 ? 3 : 2;
+		if (sensor && sensor.tiers[1] === 5) {
+			if (sensor.tiers[0] >= 2) e.identified = true;
+			if (sensor.tiers[2] >= 2) t.boost = 45;
+		}
+	}
+	if (sensor && power > orig) {
+		credit(g, sensor, Math.min(e.hp + e.armor, power - orig));
+		if (sensor.counts)
+			sensor.counts[2] += Math.min(e.hp + e.armor, power - orig);
+	}
+	if (lv >= 19 && e.k >= 10) power *= 1.15;
+	if (lv && h?.active && e.k >= 10) power *= 1.4;
 	e.repair = 0;
 	if (t.k === 8 && e.armor) e.heat = Math.min(10, e.heat + 2 + c);
 	if (t.k === 1 && e.armor) e.heat = Math.min(10, e.heat + 1 + c);
 	if (t.k === 2 && c >= 2) e.corrosion = Math.max(e.corrosion, c);
 	if (e.armor > 0) {
 		const hub = linked(g, t);
+		const support = buff(g, t).plate;
 		const mult =
+			(analysis === 5 ? 3 : analysis ? 1.3 : 1) *
+			(support >= 4 || (support >= 2 && e.full <= 15 * e.scale) ? 2 : 1) *
+			((t.k === 17 && t.tiers[0] >= 2) ||
+			(t.k >= 18 && c >= 2) ||
+			(t.k === 19 && e.dye === 6)
+				? 3
+				: 1) *
 			(hub ? 2 + hub.tiers[2] * 0.5 : 1) *
 			(t.k === 12
 				? 3
@@ -189,6 +275,8 @@ export function hit(g: Game, t: Tower, e: Enemy, power: number, extra = true) {
 		}
 		if (!children.length) {
 			e.dead = true;
+			if (lv >= 18 && e.virus)
+				for (const q of g.enemies) if (dist(e, q) < 5) corrupt(g, q, 15);
 			break;
 		}
 		if (fresh)
@@ -198,9 +286,15 @@ export function hit(g: Game, t: Tower, e: Enemy, power: number, extra = true) {
 					Math.max(0, e.d - j * 3),
 				);
 				if (e.tow !== undefined) child.tow = 0;
+				if (e.coat) {
+					child.coat = Math.floor(e.coat / 2);
+					child.burn = e.burn;
+					child.burner = e.burner;
+				}
 				child.scan = e.scan;
 				child.identified = e.identified;
 			}
+		if (e.coat) e.coat = Math.ceil(e.coat * 0.75);
 		layer(e, children[0], g.wave);
 		if (k >= 10) {
 			e.top = e.k;
@@ -236,10 +330,20 @@ export function activate(g: Game, t: Tower) {
 	t.cd = t.k === 3 ? 1800 : 750;
 }
 function attack(g: Game, t: Tower) {
-	if (!ready(t)) return;
-	if (t.cd) t.cd--;
+	if (!ready(t) || t.k === 17) return;
+	if ([5, 10, 18, 19].includes(t.k)) {
+		operate(g, t);
+		return;
+	}
+	const aura = buff(g, t);
+	if (t.cd) t.cd = Math.max(0, t.cd - aura.cdr);
 	if (t.active) t.active--;
-	if (--t.cool > 0) return;
+	if (t.boost) t.boost--;
+	t.cool -=
+		(t.boost ? 1.2 : 1) *
+		aura.speed *
+		(g.champion?.k === 13 && g.champion.active ? 1.35 : 1);
+	if (t.cool > 0) return;
 	const [a, b, c] = t.tiers,
 		s = spec(t);
 	if (t.k === 7) {
@@ -265,13 +369,9 @@ function attack(g: Game, t: Tower) {
 	const targets = g.enemies.filter(
 		(e) =>
 			!e.dead &&
-			!e.tow &&
-			(t.k !== 10 ||
-				(e.k <= (c >= 4 ? c + 6 : 9) &&
-					e.tow === undefined &&
-					e.d > (t.landing ?? 0) / 4 + 2)) &&
-			(hub || visible(t, e)) &&
-			dist(t, e) <= s.range,
+			!e.hacked &&
+			(hub || aura.detect || visible(t, e)) &&
+			dist(t, e) <= s.range * aura.range,
 	);
 	if (!targets.length) {
 		t.chain = 0;
@@ -324,6 +424,7 @@ function attack(g: Game, t: Tower) {
 		.slice(
 			0,
 			(t.k === 11 && b === 5 ? targets.length : s.pierce) +
+				aura.pierce +
 				(t.k === 10 && b === 5 ? 4 : 0) +
 				(b === 5 && t.k === 1 ? 4 : 0) +
 				(b === 5 && t.k === 0 && t.chain > 2 ? 2 : 0),
@@ -342,27 +443,20 @@ function attack(g: Game, t: Tower) {
 			credit(g, hub, 0.35);
 			if (hub.tiers[0] === 5) e.identified = true;
 		}
-		if (t.k === 10) {
-			e.hook = t.id;
-			e.impact = Math.max(0, power - 1);
-			e.fromX = e.x;
-			e.fromY = e.y;
-			e.tow = 15;
-			e.d =
-				t.landing !== undefined ? t.landing / 4 : Math.max(0, e.d - 12 - 2 * a);
-			e.slow = Math.max(e.slow, 75);
-			if (a === 5) e.freeze = Math.max(60, e.freeze);
-			if (c === 5) e.mark = 150;
-			credit(g, t, 3);
-			continue;
-		}
 		if (t.k === 11) {
 			const combo = e.slow || e.mark || e.freeze;
 			hit(g, t, e, power * (combo ? (c === 5 ? 4 : 2) : 1));
 			if (a === 5) e.mark = Math.max(e.mark, 90);
 			continue;
 		}
-		if (t.k === 13) e.scan = Math.max(e.scan, 90);
+		if (t.k === 13) {
+			e.scan = 90;
+			corrupt(g, e, heroLevel(t) >= 13 ? 48 : 28);
+			if (heroLevel(t) >= 8)
+				for (const q of g.enemies)
+					if (q !== e && dist(e, q) < 4) corrupt(g, q, 10);
+			if (e.hacked) continue;
+		}
 		if (t.k === 14) e.slow = 70;
 		if (t.k === 8) {
 			if (a === 5) e.mark = 120;
@@ -373,15 +467,6 @@ function attack(g: Game, t: Tower) {
 			credit(g, t, 3);
 			event(g, e, "scan");
 			e.scanPaid = true;
-		}
-		if (t.k === 5) {
-			e.scan = Math.max(e.scan, 90 + 15 * a);
-			e.mark = Math.max(e.mark, 48 + c * 21);
-			if (a === 5) e.identified = true;
-			if (b === 5) for (const q of g.enemies) if (dist(q, e) < 7) q.scan = 120;
-			if (c === 5) e.corrosion = 5;
-			credit(g, t, 1);
-			continue;
 		}
 		if (t.k === 4) {
 			e.slow = 55 + 12 * a;
@@ -427,16 +512,39 @@ export function combat(g: Game) {
 	g.fx = g.fx.filter((f) => --f.life > 0);
 	g.events = g.events.filter((f) => --f.life > 0);
 	g.trails = g.trails.filter((f) => --f.life > 0);
+	updateSystems(g);
+	const reverse = g.champion?.k === 13 && g.champion.rewind;
 	for (const e of g.enemies) {
+		if (e.dead) continue;
 		if (e.tow) {
+			if (e.hold) {
+				e.hold--;
+				const claw = g.towers.find((q) => q.id === e.hook);
+				if (claw) {
+					credit(g, claw, 0.05);
+					if (claw.tiers[0] >= 2 && g.tick % 15 === 0) hit(g, claw, e, 4);
+					if (claw.tiers[1] === 5) e.identified = true;
+				}
+				continue;
+			}
 			const goal = at(e.d, g.map),
 				f = --e.tow / 15;
 			e.x = goal.x + ((e.fromX ?? goal.x) - goal.x) * f;
 			e.y = goal.y + ((e.fromY ?? goal.y) - goal.y) * f;
+			const crane = g.towers.find((q) => q.id === e.hook);
+			if (crane && crane.tiers[0] >= 4 && e.tow % 4 === 0)
+				for (const q of [...g.enemies])
+					if (q !== e && dist(e, q) < 3) {
+						q.corrosion = 4;
+						hit(g, crane, q, 8);
+					}
 			if (!e.tow) {
 				event(g, e, "metal");
 				const source = g.towers.find((t) => t.id === e.hook);
-				if (source && e.impact) hit(g, source, e, e.impact);
+				if (source) {
+					e.slow = Math.max(e.slow, 75);
+					land(g, source, e);
+				}
 			}
 			continue;
 		}
@@ -460,7 +568,13 @@ export function combat(g: Game) {
 				}
 			}
 		}
-		if (e.heal && e.k < e.top && !e.freeze && !e.slow) {
+		if (
+			!g.towers.some((t) => t.k === 5 && t.active && t.tiers[0] === 5) &&
+			e.heal &&
+			e.k < e.top &&
+			!e.freeze &&
+			!e.slow
+		) {
 			e.repair++;
 			const delay = 75 + e.corrosion * 12;
 			if (e.repair === delay) event(g, e, "repair");
@@ -471,13 +585,21 @@ export function combat(g: Game) {
 			}
 		}
 		if (e.mark) e.mark--;
-		if (e.freeze) e.freeze--;
+		if (e.blocked) e.blocked = false;
+		else if (e.freeze) e.freeze--;
 		else
 			e.d +=
 				(e.v / 30) *
+				(e.hacked ? -1 : reverse ? (e.k >= 10 ? 0.4 : -0.75) : 1) *
+				(e.drag ? 0.5 : 1) *
+				(e.sonar ? 0.8 : 1) *
+				(e.squeeze ? 0.75 : 1) *
+				((e.virus ?? 0) >= 50 ? 0.8 : 1) *
+				((e.coat ?? 0) >= 3 ? 0.85 : 1) *
 				(g.chill && Math.hypot(e.x - 32, e.y - 35) < 11 ? 0.45 : 1) *
 				(e.slow ? 0.7 : 1) *
 				(e.warning ? 0.45 : 1 + e.phase * 0.15);
+		e.d = Math.max(0, e.d);
 		if (e.slow) e.slow--;
 		Object.assign(e, at(e.d, g.map));
 		if (e.d >= (maps[g.map].route.length - 1) / 4) {

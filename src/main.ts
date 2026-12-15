@@ -1,3 +1,15 @@
+import {
+	variant,
+	firmware,
+	levels,
+	milestones,
+	skills,
+	roster,
+} from "./catalog";
+import { capacity, complete, network, override, salvage } from "./fleet";
+import { dye, buff, cast, compounds, feed, poolIndex } from "./systems";
+import { terrain } from "./map";
+import { groups } from "./line";
 import { workshop } from "./workshop";
 import "./tooltip";
 import { pickups } from "./pickups";
@@ -72,7 +84,13 @@ el("hud").innerHTML =
 	btn("settings", "Settings", "⚙") +
 	'</header><div id="boss" hidden></div><button id="chill" data-tip="Slow traffic by 55% for 15 seconds of running waves. Each rental costs 75 g more."></button><aside><div id="swap"><button id="towerTab">Towers</button><button id="powerTab">Abilities</button></div><button id="heroBtn"></button><div id="towerRack">' +
 	rack() +
-	`</div><div id="powerRack" hidden><strong id="balance"></strong>${powers.map((v, i) => `<div><button id="use${i}" data-tip="${v.description}"><img alt="" data-model="${i + 15},0,0,0">${v.name}<small id="qty${i}"></small></button><button id="get${i}">Buy · ${v.price} FC</button></div>`).join("")}<small>One placement per item. Lasts this match.</small></div>` +
+	`</div><div id="powerRack" hidden><strong id="balance"></strong>${powers
+		.slice(0, 1)
+		.map(
+			(v, i) =>
+				`<div><button id="use${i}" data-tip="${v.description}"><img alt="" data-model="${i + 15},0,0,0">${v.name}<small id="qty${i}"></small></button><button id="get${i}">Buy · ${v.price} FC</button></div>`,
+		)
+		.join("")}<small>One placement per item. Lasts this match.</small></div>` +
 	btn("auto", "Auto-start waves", "Auto") +
 	'<div class="row">' +
 	btn("pause", "Pause", "Ⅱ") +
@@ -213,7 +231,7 @@ function select(t: Tower) {
 		modes
 			.map((s, i) => `<option ${t.mode === i ? "selected" : ""}>${s}</option>`)
 			.join("") +
-		'</select><div id="paths"></div>' +
+		'</select><div id="controls"></div><div id="paths"></div>' +
 		btn("expand", "All tiers", "Blueprints • B") +
 		btn("sell", "Sell tower", `Sell • ${Math.floor(t.spent * 0.7)} g`);
 	if (t.k === 10) {
@@ -221,7 +239,7 @@ function select(t: Tower) {
 			"afterend",
 			btn(
 				"landing",
-				"Choose an earlier belt tile in range. One pull per hull. Claw tiers 4 and 5 unlock XL and Industrial.",
+				"Choose an earlier belt tile in range. Repeated grabs have less reach. Heavy Lifting tiers 4 and 5 unlock XL and Industrial.",
 				t.landing === undefined ? "⌖  Set drop point" : "⌖  Move drop point",
 			) +
 				(t.landing !== undefined
@@ -229,6 +247,7 @@ function select(t: Tower) {
 					: ""),
 		);
 		el("landing").onclick = () => {
+			aimMode = "landing";
 			targeting = t;
 			panel.hidden = true;
 		};
@@ -297,7 +316,7 @@ el("settings").onclick = () => {
 		(g.playerXP % 250) +
 		"/250 XP</strong><small>Research is shared across runs.</small>" +
 		"<details><summary>Tower XP</summary>" +
-		names.map((n, i) => `${n} • ${Math.floor(g.xp[i])} XP`).join("<br>") +
+		roster.map((i) => `${names[i]} • ${Math.floor(g.xp[i])} XP`).join("<br>") +
 		"</details>" +
 		'<div class="row">' +
 		[1, 2, 3]
@@ -317,6 +336,7 @@ el("settings").onclick = () => {
 				"<label>" +
 				{
 					autoPause: "Pause on selection",
+					chatter: "Glitch speech bubbles",
 					destruction: "Shell sounds",
 					shots: "Tower sounds",
 					motion: "Reduced motion",
@@ -403,7 +423,20 @@ function checkpoint() {
 		g.target,
 		g.plans,
 		g.freeplay,
-		g.towers.map((t) => t.mode),
+		g.towers.map((t) => [
+			t.mode,
+			t.landing,
+			t.squad?.stance,
+			t.material,
+			t.pressure,
+			t.feed,
+			t.nav,
+			t.dive,
+			t.way?.x,
+			t.way?.y,
+			t.fixed,
+		]),
+		g.prep === 0,
 	].join();
 	if (
 		(g.paused ||
@@ -429,7 +462,7 @@ el("play").onclick = () => {
 el("pause").onclick = () => (g.paused = true);
 el("speed").onclick = () => (g.speed = (g.speed % 3) + 1);
 el("auto").onclick = () => (g.auto = !g.auto);
-names.forEach((_, i) => {
+roster.forEach((i) => {
 	const b = el(`buy${i}`);
 	b.onclick = () => {
 		if (g.status) return;
@@ -449,7 +482,7 @@ el("heroBtn").onclick = () => {
 	} else if (last !== 12 + g.hero) choice = 12 + g.hero;
 };
 
-const kit = [
+const oldKit = [
 	"Starter frame",
 	"Shoulder guards",
 	"Ability core",
@@ -462,6 +495,7 @@ const kit = [
 	"Crown assembly",
 ];
 function showHero(t: Tower) {
+	const kit = t.k === 13 ? levels : oldKit;
 	heroPanel = t;
 	panel.hidden = false;
 	panel.classList.add("heroPanel");
@@ -469,10 +503,13 @@ function showHero(t: Tower) {
 	panel.style.setProperty("--paint", `#${colors[t.k]}`);
 	const h = heroes[t.k - 12],
 		level = heroLevel(t),
-		next = heroPreview || Math.min(10, level + 1);
+		next = heroPreview || Math.min(kit.length, level + 1);
 	const key = [
 		t.id,
 		t.xp,
+		level,
+		g.cash >= 100 + level * level * 15,
+		t.timers?.map((x) => Math.ceil(x / 30)),
 		next,
 		Math.ceil(t.cd / 30),
 		t.left > 0,
@@ -486,7 +523,8 @@ function showHero(t: Tower) {
 	const stats = (n: number) =>
 		spec({
 			...t,
-			xp: 4 * (n - 1),
+			xp: t.k === 13 ? milestones[n - 1] : 4 * (n - 1),
+			paid: 0,
 			tiers: [Math.floor(n / 3), Math.floor(n / 4), Math.floor(n / 2)],
 		});
 	const a = stats(level),
@@ -506,9 +544,9 @@ function showHero(t: Tower) {
 				`<div>${label}<br><b>${x}${x === y ? "" : ` → ${y}`}</b></div>`,
 		)
 		.join("")}</div>
- <div class="levelStrip">${kit.map((name, i) => `<button data-tip="Level ${i + 1} · ${name}" aria-pressed="${next === i + 1}" class="${i < level ? "earned" : ""}"><img alt="" data-model="${model(i + 1)}">${i + 1}</button>`).join("")}</div>
- <small>${level === 10 ? "Maximum level" : `${4 - (t.xp % 4)} waves until level ${level + 1}`} · Select a level to preview</small>
- <div class="heroAbility"><strong>${h.skill} · LV 3</strong><br>${h.effect} · 30s cooldown</div>${btn("cast", h.skill, level < 3 ? "Unlocks at level 3" : t.cd ? `Charging · ${Math.ceil(t.cd / 30)}s` : h.skill)}`;
+ <div class="levelStrip">${kit.map((name, i) => `<button data-tip="Level ${i + 1} · ${name} ${t.k === 13 ? firmware[i] : ""}" aria-pressed="${next === i + 1}" class="${i < level ? "earned" : ""}"><img alt="" data-model="${model(i + 1)}">${i + 1}</button>`).join("")}</div>
+ <small>${level === kit.length ? "Maximum level" : `${t.k === 13 ? milestones[level - (t.paid ?? 0)] - t.xp : 4 - (t.xp % 4)} waves until level ${level + 1}`} · ${t.k === 13 ? firmware[next - 1] : "Select a level to preview"}</small>
+ <div class="heroAbility"><strong>${h.skill} · LV 3</strong><br>${h.effect} · ${t.k === 13 ? 35 : 30}s cooldown</div>${btn("cast", h.skill, level < 3 ? "Unlocks at level 3" : t.cd ? `Charging · ${Math.ceil(t.cd / 30)}s` : h.skill)}`;
 	panel
 		.querySelectorAll<HTMLButtonElement>(".levelStrip button")
 		.forEach((node, i) => {
@@ -517,6 +555,45 @@ function showHero(t: Tower) {
 				showHero(t);
 			};
 		});
+	if (t.k === 13) {
+		panel.insertAdjacentHTML(
+			"beforeend",
+			'<div id="extraSkills" class="row"></div>',
+		);
+		for (const [i, n] of [
+			[1, 10],
+			[2, 20],
+		]) {
+			const b = document.createElement("button");
+			b.textContent =
+				levels[n - 1] +
+				(level < n
+					? ` · L${n}`
+					: t.timers?.[i]
+						? ` · ${Math.ceil(t.timers[i] / 30)}s`
+						: "");
+			b.disabled = level < n || !!t.timers?.[i] || g.paused || !g.running;
+			b.onclick = () => {
+				if (cast(g, t, i)) close();
+			};
+			el("extraSkills").append(b);
+		}
+		const price = 100 + level * level * 15;
+		panel.insertAdjacentHTML(
+			"beforeend",
+			`<small>${t.hits ?? 0} hijacks · Level 10 Conveyor Override · Level 20 Total System Takeover</small>${level < 20 ? btn("purchaseLevel", "Buy one level for this run", `Level up · ${price} g`) : ""}`,
+		);
+		if (level < 20)
+			(el("purchaseLevel") as HTMLButtonElement).disabled = price > g.cash;
+		if (level < 20)
+			el("purchaseLevel").onclick = () => {
+				if (g.cash < price) return;
+				g.cash -= price;
+				t.paid = (t.paid ?? 0) + 1;
+				heroKey = "";
+				showHero(t);
+			};
+	}
 	(el("cast") as HTMLButtonElement).disabled =
 		level < 3 || !!t.cd || !!t.left || !g.running || g.paused;
 	el("cast").onclick = () => {
@@ -533,7 +610,7 @@ function rail(power: boolean) {
 }
 el("towerTab").onclick = () => rail(false);
 el("powerTab").onclick = () => rail(true);
-powers.forEach((_, i) => {
+powers.slice(0, 1).forEach((_, i) => {
 	el(`use${i}`).onclick = () => {
 		const previous = choice;
 		close();
@@ -571,14 +648,78 @@ const marker = document.createElement("div");
 marker.id = "dropMarker";
 marker.textContent = "⌖";
 el("hud").prepend(marker);
-canvas.onpointermove = (e) => (mouse = pointer(e));
+let dragSub: Tower | undefined,
+	dragged = false;
+canvas.addEventListener("pointerdown", (e) => {
+	dragged = false;
+	dragSub = undefined;
+	if (e.button !== 0 || targeting || choice >= 0 || inspect || g.status) return;
+	const p = pointer(e);
+	dragSub = g.towers.find((t) => t.k === 18 && dist(p, t) < 2.6);
+	if (dragSub) canvas.setPointerCapture(e.pointerId);
+});
+canvas.onpointerup = canvas.onpointercancel = () => {
+	if (dragged) void save(g);
+	dragSub = undefined;
+};
+canvas.onpointermove = (e) => {
+	mouse = pointer(e);
+	const p = mouse,
+		t = dragSub;
+	if (
+		t &&
+		dist(t, p) > 0.4 &&
+		poolIndex(g, t) === poolIndex(g, p) &&
+		!terrain(p, g.map, 18) &&
+		!g.towers.some((q) => q !== t && dist(q, p) < 4.9)
+	) {
+		Object.assign(t, p);
+		t.nav = 2;
+		dragged = true;
+		if (pick === t && el("controls")) delete el("controls").dataset.key;
+	}
+};
 canvas.onpointerleave = () => (mouse = undefined);
 canvas.onclick = (e) => {
-	if (inspect || g.status) return;
+	if (inspect || g.status || dragged) {
+		dragged = false;
+		return;
+	}
 	const p = pointer(e);
 	if (targeting) {
 		const t = targeting,
 			i = nearest(t, p);
+		if (aimMode === "injection" || aimMode === "direction") {
+			const a = Math.atan2(p.y - t.y, p.x - t.x);
+			if (aimMode === "direction") {
+				t.fixed = a;
+				select(t);
+			} else {
+				t.angle = a;
+				cast(g, t, 2);
+				close();
+			}
+			return;
+		}
+		if (aimMode === "pool") {
+			if (
+				poolIndex(g, t) === poolIndex(g, p) &&
+				!terrain(p, g.map, 18) &&
+				!g.towers.some((q) => q !== t && dist(q, p) < 4.9)
+			) {
+				t.way = p;
+				t.reverse = false;
+				if (t.nav === 2) Object.assign(t, p);
+				else {
+					t.nav = 0;
+					t.patrol ??= [t.origin ?? { x: t.x, y: t.y }];
+					t.patrol.push(p);
+					t.wp = t.patrol.length - 1;
+				}
+				select(t);
+			}
+			return;
+		}
 		if (i >= 0) {
 			t.landing = i;
 			sound("done");
@@ -594,7 +735,7 @@ canvas.onclick = (e) => {
 		}
 		return;
 	}
-	if (choice >= 15) {
+	if (choice >= 15 && choice < 17) {
 		if (g.deploy(p, choice - 15)) {
 			close();
 			sound("place");
@@ -612,7 +753,7 @@ canvas.onclick = (e) => {
 		return;
 	}
 	const t = g.towers.find((t) => dist(t, p) < footprint(t.k) + 0.25);
-	if (t && t.k >= 12) {
+	if (t && t.k >= 12 && t.k < 15) {
 		close();
 		showHero(t);
 	} else if (t) select(t);
@@ -651,9 +792,14 @@ function label(id: string, v: string | number) {
 	if (el(id).textContent !== String(v)) el(id).textContent = String(v);
 }
 function upgrades(t: Tower) {
+	controls(t);
 	label(
 		"traits",
-		capability(t, !!linked(g, t)) +
+		(variant(t.k, t.tiers) ? `${variant(t.k, t.tiers)} • ` : "") +
+			capability(t, !!linked(g, t) || buff(g, t).detect || !!t.dive) +
+			(t.k !== 5 && t.k !== 3 && buff(g, t).speed > 1
+				? ` · Network +${Math.round((buff(g, t).speed - 1) * 100)}% speed`
+				: "") +
 			(t.k === 3
 				? ` • ${t.chain} waves farmed • Growth after 3/8/15/25 waves with 0/2/4/5 upgrades`
 				: t.k === 7
@@ -700,60 +846,275 @@ fold.onclick = () => {
 	folded = !folded;
 	localStorage.setItem("trayFolded", folded ? "1" : "0");
 };
+let aimMode = "";
+function controls(t: Tower) {
+	const root = el("controls");
+	if (!root) return;
+	const [a, b, c] = t.tiers;
+	const key = t.tiers.join();
+	if (root.dataset.key !== key) {
+		root.dataset.key = key;
+		root.replaceChildren();
+		function option(
+			title: string,
+			options: string[],
+			value: number,
+			change: (i: number) => void,
+		) {
+			const label = document.createElement("label"),
+				select = document.createElement("select");
+			label.textContent = title;
+			select.setAttribute("aria-label", title);
+			options.forEach((v) => {
+				select.add(new Option(v));
+			});
+			select.selectedIndex = value;
+			select.onchange = () => change(select.selectedIndex);
+			label.append(select);
+			root.append(label);
+		}
+		function button(name: string, action: () => void) {
+			const node = document.createElement("button");
+			node.textContent = name;
+			node.onclick = action;
+			root.append(node);
+		}
+		function aim(name: string, mode: string) {
+			button(name, () => {
+				targeting = t;
+				aimMode = mode;
+				panel.hidden = true;
+			});
+		}
+		if (t.k === 17 && t.squad) {
+			const s = t.squad;
+			option(
+				"Stance",
+				["Aggressive", "Defensive", "Hold position"],
+				s.stance,
+				(i) => (s.stance = i),
+			);
+			aim("⚑ Move rally flag", "flag");
+		}
+		if (t.k === 18) {
+			option(
+				"Navigation",
+				["Patrol", "Intercept", "Anchor", "Escort"],
+				t.nav ?? 0,
+				(i) => {
+					t.nav = i;
+					delete root.dataset.key;
+				},
+			);
+			button(t.dive ? "Surface" : "Submerge", () => {
+				t.dive = !t.dive;
+				delete root.dataset.key;
+			});
+			aim(t.nav === 2 ? "Set anchor" : "Add waypoint", "pool");
+			if (t.patrol)
+				button("Clear route", () => {
+					delete t.patrol;
+					delete t.way;
+					delete root.dataset.key;
+				});
+		}
+		if (t.k === 19) {
+			if (feed(g, t) >= 0)
+				button(t.feed ? "Disconnect feed" : "Direct Feed", () => {
+					t.feed = !t.feed;
+					delete root.dataset.key;
+				});
+			if (a >= 3) {
+				aim("Aim stream", "direction");
+				button("Auto aim", () => delete t.fixed);
+			}
+			if (b >= 3)
+				option(
+					"Material",
+					compounds.slice(0, b === 3 ? 3 : b === 4 ? 6 : 10),
+					t.material ?? (b === 5 ? 9 : 0),
+					(i) => {
+						t.material = i;
+						t.variant = i;
+						t.cool = Math.max(22, t.cool);
+						sound("done");
+						delete root.dataset.key;
+					},
+				);
+			if (b >= 3) {
+				const swatches = document.createElement("div");
+				swatches.className = "materials";
+				for (const [i, name] of compounds
+					.slice(0, b === 3 ? 3 : b === 4 ? 6 : 10)
+					.entries()) {
+					const node = document.createElement("button");
+					node.dataset.tip = i === 9 ? "Automatic selection" : name;
+					node.setAttribute("aria-label", name);
+					node.setAttribute(
+						"aria-pressed",
+						String((t.material ?? (b === 5 ? 9 : 0)) === i),
+					);
+					node.style.setProperty("--filament", `#${dye[i]}`);
+					node.onclick = () => {
+						t.material = i;
+						t.variant = i;
+						t.cool = Math.max(22, t.cool);
+						sound("done");
+						delete root.dataset.key;
+					};
+					swatches.append(node);
+				}
+				root.append(swatches);
+			}
+			if (c >= 4)
+				option(
+					"Pressure",
+					["Rapid", "Balanced", "Maximum"],
+					t.pressure ?? 1,
+					(i) => (t.pressure = i),
+				);
+		}
+		if (t.k === 10) {
+			const farm = g.towers.find(
+				(q) =>
+					q.squad &&
+					q.landing !== undefined &&
+					dist(t, maps[g.map].route[q.landing]) <= range(t),
+			);
+			if (farm)
+				button("Drop at robot flag", () => {
+					t.landing = farm.landing;
+					select(t);
+				});
+		}
+		const info = document.createElement("small");
+		info.id = "readout";
+		root.append(info);
+	}
+	const s = t.squad,
+		counts = t.counts ?? [0, 0, 0];
+	const text = s
+		? `Printing ${Math.floor(s.progress / 2.4)}% · ${s.bots.length}/${capacity(t)} units · ${s.links.length} linked · ${(s.bank / 30).toFixed(1)}s scrap${g.prep ? ` · Prep ${Math.ceil(g.prep / 30)}s` : ""}\n${s.bots.map((r) => `${r.kind} ${Math.ceil(r.hp)}/${r.max} ${r.repair < 0 ? "rebuild" : r.repair ? `repair ${Math.ceil((120 - r.repair) / 30)}s` : r.returning ? "return" : r.hold.length ? "block" : "guard"}`).join(" · ")}`
+		: t.k === 18
+			? `${t.dive ? "Sonar" : "Surfaced"} · Pool ${Math.floor(g.temperatures[poolIndex(g, t)] ?? 0)}% heat · ${t.patrol?.length ?? 0} waypoints · ${g.zones.filter((z) => z.mine && z.owner === t.id).length} mines`
+			: t.k === 19
+				? `Loaded ${compounds[t.variant ?? t.material ?? 0]} · Heat ${Math.round((t.heat ?? 0) / 3)}%${t.charge ? ` · Charging ${Math.ceil(t.charge / 30)}s` : ` · ${Math.round(t.assist ?? 0)} burn · ${t.hits ?? 0} ruptures`}`
+				: t.k === 10
+					? `${counts[0]} grabs · ${Math.floor(counts[1])} units moved · ${counts[2]} bosses`
+					: t.k === 5
+						? `${counts[0]} scanned · ${counts[1]} hidden · ${Math.round(counts[2])} assisted${
+								a >= 4
+									? `\nNext ${g.preview()}\nThen ${groups(g.wave + 2, g.seed)
+											.map((q) => `${q.count} ${kinds[q.k]}`)
+											.join(" · ")}`
+									: ""
+							}`
+						: "";
+	label("readout", text);
+}
 function abilities() {
-	const unlocked = g.towers.filter(
-		(t) =>
-			(t.k === 2 && t.tiers[0] === 5) ||
-			(t.k === 3 && t.tiers[1] === 5) ||
-			(t.k >= 12 && heroLevel(t) >= 3),
-	);
-	el("tray").hidden = !unlocked.length || !!g.status || inspect;
-	if (!unlocked.length || g.status || inspect) return;
+	const list: {
+		id: string;
+		t: Tower;
+		title: string;
+		desc: string;
+		cd: number;
+		action: () => void;
+	}[] = [];
+	for (const t of g.towers) {
+		if (t.left && t.path < 0) continue;
+		const add = (
+			title: string,
+			desc: string,
+			cd: number,
+			action: () => void,
+			suffix = "",
+		) => list.push({ id: t.id + suffix, t, title, desc, cd, action });
+		if (t.k === 13) {
+			for (const [i, n] of [3, 10, 20].entries())
+				if (heroLevel(t) >= n)
+					add(
+						levels[n - 1],
+						[
+							"Stun nearby hulls and add 35% corruption",
+							"Reverse standard traffic for 6s • slow bosses",
+							"Corrupt the line and accelerate allies for 12s",
+						][i],
+						t.timers?.[i] ?? 0,
+						() => cast(g, t, i),
+						i ? `-${i}` : "",
+					);
+		} else if (t.k === 12 || t.k === 14) {
+			if (heroLevel(t) >= 3)
+				add(heroes[g.hero].skill, heroes[g.hero].effect, t.cd, () =>
+					g.special(),
+				);
+		} else if (t.k === 3 && t.tiers[1] === 5)
+			add(
+				"Material Lab",
+				"Double nearby damage • 2,000 g on first two uses",
+				t.cd,
+				() => activate(g, t),
+			);
+		else if (t.k === 2 && t.tiers[0] === 5)
+			add("Absolute Zero", "Freeze the line", t.cd, () => activate(g, t));
+		else if (skills[t.k] && t.tiers.includes(5)) {
+			const path = t.tiers.indexOf(5);
+			add(skills[t.k][path], details(t, path), t.cd, () => {
+				if (t.k === 19 && path === 2) {
+					close();
+					pick = t;
+					targeting = t;
+					aimMode = "injection";
+					return;
+				}
+				cast(g, t, path);
+			});
+			if (t.k === 17 && path === 0 && complete(network(g, t)))
+				add(
+					"Factory Override",
+					"15s overdrive • extra bots melt down after 10s",
+					t.squad?.lock ?? 0,
+					() => override(g, t),
+					"-network",
+				);
+		}
+	}
+	el("tray").hidden = !list.length || !!g.status || inspect;
+	if (el("tray").hidden) return;
 	bar.hidden = folded;
 	fold.setAttribute("aria-expanded", String(!folded));
 	label(
 		"fold",
-		folded
-			? `⚡ ${unlocked.filter((t) => !t.cd).length}/${unlocked.length}  ›`
-			: "‹  ⚡",
+		folded ? `⚡ ${list.filter((o) => !o.cd).length}/${list.length} ›` : "‹ ⚡",
 	);
-	const key = unlocked
-		.map((t) => [t.k, t.id, ...t.tiers, t.k >= 12 ? heroLevel(t) : 0].join())
-		.join("/");
+	const key = list.map((o) => o.id + o.title + o.t.tiers.join()).join();
 	if (bar.dataset.keys !== key) {
 		bar.dataset.keys = key;
-		bar.innerHTML = unlocked
-			.map((t) => {
-				const [name, effect] =
-					t.k >= 12
-						? [heroes[g.hero].skill, heroes[g.hero].effect]
-						: t.k === 2
-							? ["Absolute Zero", "Freeze the line for 3.7s or 0.7s for bosses"]
-							: [
-									"Material Lab",
-									"Double nearby damage for 8s • 2,000 g on first two uses per wave",
-								];
-				return `<button style="--tone:#${colors[t.k]}" data-tip="${name} • ${effect}" id="act${t.id}"><img data-model="${[t.k, ...t.tiers, t.k >= 12 ? heroLevel(t) : 1].join()}" alt=""><span>${name}<small id="cd${t.id}"></small></span></button>`;
-			})
+		bar.innerHTML = list
+			.map(
+				({ id, t, title }) =>
+					`<button style="--tone:#${colors[t.k]}" id="act${id}"><img alt="" data-model="${[t.k, ...t.tiers, heroLevel(t)].join()}"><span>${title}<small id="cd${id}"></small></span></button>`,
+			)
 			.join("");
-		for (const t of unlocked)
-			el(`act${t.id}`).onclick = () => {
-				if (t.k >= 12) g.special();
-				else activate(g, t);
-			};
+		for (const item of list) {
+			const node = el(`act${item.id}`);
+			node.dataset.tip = item.desc;
+			node.onclick = item.action;
+		}
 	}
-	for (const t of unlocked) {
-		const b = el(`act${t.id}`) as HTMLButtonElement;
-		b.disabled = !!t.cd || !g.running || g.paused;
+	for (const { id, cd } of list) {
+		(el(`act${id}`) as HTMLButtonElement).disabled =
+			!!cd || !g.running || g.paused;
 		label(
-			`cd${t.id}`,
-			t.cd
-				? `${Math.ceil(t.cd / 30)}s`
-				: g.running
-					? g.paused
+			`cd${id}`,
+			cd
+				? `${Math.ceil(cd / 30)}s`
+				: !g.running
+					? "Next wave"
+					: g.paused
 						? "Paused"
-						: "Ready"
-					: "Next wave",
+						: "Ready",
 		);
 	}
 }
@@ -816,10 +1177,10 @@ function hud() {
 	if (hb.dataset.stamp !== stamp) {
 		hb.dataset.stamp = stamp;
 		hb.dataset.tip = `${h.name} • ${h.role} • ${h.skill} at level 3 · ${h.effect}`;
-		hb.innerHTML = `<img alt="" data-model="${12 + g.hero},${hero?.tiers.join() ?? "0,0,0"},${hero ? heroLevel(hero) : 1}"><span>${h.name} ${hero ? `L${heroLevel(hero)}` : ""}<small>${!hero ? "300 g" : hero.left ? "Printing" : hero.cd ? `${Math.ceil(hero.cd / 30)}s` : heroLevel(hero) >= 3 ? h.skill : "Hero"}</small></span>`;
+		hb.innerHTML = `<img alt="" data-model="${12 + g.hero},${hero?.tiers.join() ?? "0,0,0"},${hero ? heroLevel(hero) : 1}"><span>${h.name} ${hero ? `L${heroLevel(hero)}` : ""}<small>${!hero ? (g.hero === 1 ? "650 g" : "300 g") : hero.left ? "Printing" : hero.cd ? `${Math.ceil(hero.cd / 30)}s` : heroLevel(hero) >= 3 ? h.skill : "Hero"}</small></span>`;
 	}
 	label("balance", g.sandbox ? "Sandbox" : `◆ ${g.credits} FC`);
-	powers.forEach((item, i) => {
+	powers.slice(0, 1).forEach((item, i) => {
 		label(`qty${i}`, g.sandbox ? "Unlimited" : `× ${g.inventory[i]} owned`);
 		const use = el(`use${i}`) as HTMLButtonElement;
 		use.classList.toggle("on", choice === 15 + i);
@@ -882,6 +1243,10 @@ function hud() {
 			banner.innerHTML = `${info}<div style="--hp:${hp}%"></div>`;
 		}
 	}
+	scraps();
+	if (marker.textContent !== (pick?.squad ? "⚑" : "⌖"))
+		marker.textContent = pick?.squad ? "⚑" : "⌖";
+	marker.style.pointerEvents = pick?.squad && !targeting ? "auto" : "none";
 	const spotIndex =
 		targeting && mouse ? nearest(targeting, mouse) : pick?.landing;
 	marker.hidden = spotIndex === undefined || spotIndex < 0 || !pick;
@@ -903,7 +1268,7 @@ function hud() {
 	label(
 		"note",
 		targeting
-			? "Click an earlier belt tile inside the ring • Esc cancels"
+			? `${aimMode === "pool" ? "Select a position in this pool" : aimMode === "direction" || aimMode === "injection" ? "Choose firing direction" : aimMode === "flag" ? "Choose a conveyor rally point" : "Choose an upstream belt tile"} • Esc cancels`
 			: g.status
 				? ""
 				: warning
@@ -913,7 +1278,7 @@ function hud() {
 							`${
 								choice >= 12 && choice < 15
 									? heroes[g.hero].role
-									: choice >= 15
+									: choice >= 15 && choice < 17
 										? powers[choice - 15].description
 										: roles[choice]
 							} • Esc cancels`
@@ -934,7 +1299,8 @@ function hud() {
 					? `Cancel print +${pick.price} g`
 					: `Sell • ${Math.floor(pick.spent * 0.7)} g`,
 		);
-	if (pick) upgrades(pick);
+	if (pick && !panel.hidden) upgrades(pick);
+	annotations();
 
 	abilities();
 }
@@ -977,6 +1343,8 @@ engine.runRenderLoop(() => {
 	world.move(
 		prefs.motion ? 0 : g.tick / 30,
 		g.chill > 0 || rental.open || chill.matches(":hover"),
+		!!g.champion?.rewind,
+		g.temperatures,
 	);
 	const spot = Vector3.Project(
 		new Vector3(13, 0, -35),
@@ -1017,8 +1385,106 @@ engine.runRenderLoop(() => {
 		!mouse || !g.reason(mouse, choice),
 		choice >= 0,
 	);
-	renderFoes(g);
+	renderFoes(g, pick, mouse);
 	hud();
 	checkpoint();
 	scene.render();
 });
+marker.style.touchAction = "none";
+marker.onpointerdown = (e) => {
+	if (pick?.squad) marker.setPointerCapture(e.pointerId);
+};
+marker.onpointermove = (e) => {
+	if (marker.hasPointerCapture(e.pointerId) && pick?.squad) {
+		const i = nearest(pick, pointer(e));
+		if (i >= 0) pick.landing = i;
+	}
+};
+marker.onpointerup = () => void save(g);
+const scrapNodes = new Map<Point, HTMLElement>();
+function scraps() {
+	const live = new Set<Point>();
+	for (const t of g.towers)
+		for (const s of t.squad?.scrap ?? []) {
+			live.add(s);
+			let node = scrapNodes.get(s);
+			if (!node) {
+				node = document.createElement("button");
+				node.className = "scrap";
+				node.textContent = "⚙ +2s";
+				node.onpointerenter = node.onclick = () => salvage(g, t, s);
+				el("hud").prepend(node);
+				scrapNodes.set(s, node);
+			}
+			const pos = Vector3.Project(
+				new Vector3(s.x, 1, -s.y),
+				Matrix.Identity(),
+				world.cam.getTransformationMatrix(),
+				world.cam.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight),
+			);
+			node.style.left = `${pos.x}px`;
+			node.style.top = `${pos.y}px`;
+		}
+	for (const [p, node] of scrapNodes)
+		if (!live.has(p)) {
+			node.remove();
+			scrapNodes.delete(p);
+		}
+}
+const floating = document.createElement("div");
+floating.id = "floatingStatus";
+el("hud").prepend(floating);
+function annotations() {
+	const hero = g.champion;
+	let target: Point | undefined;
+	let text = "";
+	if (mouse && !choiceActive()) {
+		const e = g.enemies.find(
+			(q) => q.identified && (q.optic ?? 0) >= 3 && dist(q, mouse as Point) < 2,
+		);
+		if (e) {
+			target = e;
+			text = `${kinds[e.k]} · ${Math.ceil(e.hp)} HP · ${Math.ceil(e.armor)} armour`;
+		}
+	}
+	if (
+		!target &&
+		hero?.k === 13 &&
+		prefs.chatter &&
+		g.running &&
+		(hero.active || hero.rewind || g.tick % 720 < 64)
+	) {
+		target = hero;
+		text = hero.active
+			? "ACCESS GRANTED"
+			: hero.rewind
+				? "Reverse it!"
+				: [
+						"HELLO WORLD",
+						"Nice firewall.",
+						"Within tolerance.",
+						"404 · Benchy not found",
+					][Math.floor(g.tick / 720) % 4];
+	}
+	if (!target && pick?.squad) {
+		target = pick;
+		text =
+			pick.squad.bots.length >= capacity(pick)
+				? "READY"
+				: `${Math.floor(pick.squad.progress / 2.4)}%`;
+	}
+	floating.hidden = !target;
+	if (!target) return;
+	const p = Vector3.Project(
+		new Vector3(target.x, 4, -target.y),
+		Matrix.Identity(),
+		world.cam.getTransformationMatrix(),
+		world.cam.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight),
+	);
+	label("floatingStatus", text);
+	floating.style.left = `${p.x}px`;
+	floating.style.top = `${Math.max(66, p.y - 28)}px`;
+}
+function choiceActive() {
+	return choice >= 0 || targeting || inspect || g.status;
+}

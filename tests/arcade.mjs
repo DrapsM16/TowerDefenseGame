@@ -31,20 +31,20 @@ try {
 	await p.goto(process.env.URL || "http://localhost:4173");
 	await click("newGame");
 	await click("map3");
-	await click("hero2");
+	await click("hero1");
 	await click("launch");
 	await click("heroBtn");
 	await map(22, 23);
 	await map(22, 23);
 	await p.waitForFunction(
 		() =>
-			document.querySelectorAll(".levelStrip img[data-loaded]").length === 10,
+			document.querySelectorAll(".levelStrip img[data-loaded]").length === 20,
 	);
 	await p.locator(".levelStrip button").last().click();
 	await p.waitForSelector(".heroPair img[data-loaded]");
 	assert.equal(
 		await p.locator(".heroPair b").last().innerText(),
-		"Crown assembly",
+		"Total System Takeover",
 	);
 	await p.screenshot({ path: "artifacts/levels.png" });
 	await click("x");
@@ -56,7 +56,7 @@ try {
 	await map(28, 20);
 	await p.waitForFunction(() => state().towers[1]?.landing !== undefined);
 	await click("x");
-	await click("buy11");
+	await click("buy19");
 	await map(23, 30);
 	await click("buy3");
 	await map(50, 48);
@@ -77,7 +77,7 @@ try {
 	);
 	assert.deepEqual(
 		await p.evaluate(() => state().towers.map((t) => t.k)),
-		[14, 10, 11, 3],
+		[13, 10, 19, 3],
 	);
 	assert.deepEqual(errors, []);
 	console.log("arcade passed");

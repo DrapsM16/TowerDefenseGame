@@ -118,3 +118,103 @@
 	paint-order: stroke fill;
 	text-shadow: 0 3px #09253a;
 }
+#controls {
+	display: flex;
+	gap: 5px;
+	flex-wrap: wrap;
+}
+#controls label {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	font-size: 13px;
+	flex: 1;
+}
+#controls select {
+	flex: 1;
+	min-width: 105px;
+}
+#controls small {
+	white-space: pre-line;
+	max-height: 76px;
+	overflow: auto;
+	color: #9ce3f5;
+	width: 100%;
+}
+#panel #controls button {
+	flex: 1;
+	background: #205977;
+	font-size: 13px;
+	padding: 6px;
+}
+#hud .scrap {
+	position: absolute;
+	transform: translate(-50%, -50%);
+	pointer-events: auto;
+	background: #20394a;
+	color: #ffce52;
+	font-size: 12px;
+}
+#dropMarker {
+	cursor: grab;
+}
+#hero0,
+#hero2 {
+	display: none;
+}
+.heroes:has(#hero1) {
+	display: flex;
+	justify-content: center;
+}
+#hero1 {
+	min-width: 165px;
+}
+#controls .materials {
+	display: flex;
+	gap: 4px;
+	flex-wrap: wrap;
+	width: 100%;
+}
+#panel #controls .materials button {
+	flex: 0 0 25px;
+	height: 25px;
+	min-height: 0;
+	border-radius: 50%;
+	border: 2px solid #637893;
+	background: radial-gradient(
+		circle,
+		#0a1e34 15%,
+		white 18%,
+		#50627a 21%,
+		var(--filament) 25% 35%,
+		#0003 37%,
+		var(--filament) 38% 45%,
+		#0004 47%,
+		var(--filament) 48% 62%,
+		#0c2437 64%
+	);
+	transform: scaleY(0.88);
+	box-shadow: 0 3px #0b1831;
+}
+#panel #controls .materials button[aria-pressed="true"] {
+	border-color: white;
+	box-shadow: 0 0 0 2px #42ceb8;
+}
+#panel #extraSkills button {
+	font-size: 12px;
+	flex: 1;
+}
+#floatingStatus {
+	position: absolute;
+	transform: translate(-50%, -100%);
+	background: #101f38e8;
+	border: 2px solid #b58aff;
+	border-radius: 9px;
+	padding: 4px 9px;
+	pointer-events: none;
+	font:
+		700 14px BarlowCondensed,
+		sans-serif;
+	color: #fff;
+	white-space: nowrap;
+}

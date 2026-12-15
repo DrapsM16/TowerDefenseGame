@@ -1,3 +1,4 @@
+import { milestones } from "./catalog";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -41,7 +42,11 @@ export function portraits() {
 					cam.orthoTop = cam.orthoRight = span;
 					cam.orthoLeft = cam.orthoBottom = -span;
 					show([
-						{ ...tower({ x: 0, y: 0 }, k, 1), tiers, xp: (level - 1) * 4 },
+						{
+							...tower({ x: 0, y: 0 }, k, 1),
+							tiers,
+							xp: k === 13 ? (milestones[level - 1] ?? 0) : (level - 1) * 4,
+						},
 					]);
 					if (!scene.isReady()) await scene.whenReadyAsync();
 					scene.render();

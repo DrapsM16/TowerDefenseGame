@@ -1,3 +1,7 @@
+import { overlays } from "./machines";
+import { dye, feed } from "./systems";
+import { maps } from "./map";
+import { range, type Tower } from "./towers";
 import { prefs } from "./audio";
 import { type art, ink, white, metal, gold } from "./art";
 import type { Game } from "./sim";
@@ -67,12 +71,17 @@ function boat(w: ReturnType<typeof art>, e: Enemy, map = 0) {
 		update(e: Enemy) {
 			p.position.set(
 				e.x,
-				e.tow && !prefs.motion ? 6 * Math.sin((Math.PI * e.tow) / 15) : 0,
+				e.hold
+					? 4
+					: e.tow && !prefs.motion
+						? 6 * Math.sin((Math.PI * e.tow) / 15)
+						: 0,
 				-e.y,
 			);
 			const a = at(e.d - 0.5, map),
 				z = at(e.d + 0.5, map);
-			b.rotation.y = Math.atan2(z.y - a.y, z.x - a.x);
+			b.rotation.y =
+				Math.atan2(z.y - a.y, z.x - a.x) + (e.hacked ? Math.PI : 0);
 			tiles.forEach((m, i) => {
 				m.setEnabled(i >= e.phase);
 			});
@@ -81,8 +90,27 @@ function boat(w: ReturnType<typeof art>, e: Enemy, map = 0) {
 				m.material = w.mat(e.heat ? "ff6838" : e.corrosion ? "c8fc47" : metal);
 			});
 			nozzle.setEnabled(e.heal && e.repair >= 75);
-			aura.setEnabled(!!(e.scan || e.identified || e.warning || e.freeze));
-			aura.material = w.mat(e.warning ? "ff3526.8" : "35eeff.5");
+			aura.setEnabled(
+				!!(
+					e.virus ||
+					e.coat ||
+					e.scan ||
+					e.identified ||
+					e.warning ||
+					e.freeze
+				),
+			);
+			aura.material = w.mat(
+				e.hacked
+					? "6affed"
+					: e.virus
+						? "d755ff"
+						: e.coat
+							? dye[e.dye ?? 0]
+							: e.warning
+								? "ff3526.8"
+								: "35eeff.5",
+			);
 			bar.setEnabled(e.hp < e.max || boss);
 			bar.position.y = size * 3.55;
 			bar.scaling.x = Math.max(0.01, e.hp / e.max) * size;
@@ -90,10 +118,11 @@ function boat(w: ReturnType<typeof art>, e: Enemy, map = 0) {
 	};
 }
 export function foes(w: ReturnType<typeof art>) {
+	const { robots, model } = overlays(w);
 	const { box } = w,
 		list = new Map<number, ReturnType<typeof boat>>(),
 		rays: ReturnType<typeof box>[] = [];
-	return (g: Game) => {
+	return (g: Game, selected?: Tower, cursor?: { x: number; y: number }) => {
 		const live = new Set(g.enemies.map((e) => e.id));
 		for (const [id, u] of list)
 			if (!live.has(id)) {
@@ -174,7 +203,24 @@ export function foes(w: ReturnType<typeof art>) {
 					col,
 				);
 			const pos = start + (d - start) * flight;
-			if (f.k === 10) {
+			if (f.k === 19) {
+				const color = dye[f.lane ?? 0] ?? "ff733e";
+				if (a >= 3 || c >= 3) {
+					mark(d / 2, 0, d, a >= 4 ? 1.3 : 0.62, color);
+					mark(d / 2, 0, d, 0.24, "ffffbd", 0, 2.8);
+				} else {
+					mark(pos, 0, 1.6, 1.3, color, 0, 2 + Math.sin(flight * 3) * 2);
+					mark(pos - 0.85, 0, 1, 0.45, "ffab4c");
+				}
+			} else if (f.k === 17) {
+				mark(
+					pos,
+					0,
+					a >= 3 ? 1.8 : 1,
+					a >= 3 ? 0.76 : 0.37,
+					b ? "51faff" : c >= 3 ? "62ff8c" : "ffb941",
+				);
+			} else if (f.k === 10) {
 				mark(d / 2, 0, d, 0.2 + b * 0.04, "ffd133");
 				for (const side of [-1, 1])
 					mark(d - 0.5, side * 0.5, 1.6, 0.34, "fff8aa", side * 0.6);
@@ -296,6 +342,233 @@ export function foes(w: ReturnType<typeof art>) {
 			m.position.set(f.x, 0.36, -f.y);
 			m.scaling.set(2, 0.05, 2);
 			m.material = w.mat("ff7022");
+		}
+		const liveBots = new Set<object>();
+		const time = prefs.motion ? 0 : g.tick * 0.12;
+		for (const t of g.towers) {
+			if (t.k === 5) {
+				const d = range(t);
+				for (const ally of g.towers)
+					if (ally !== t && Math.hypot(ally.x - t.x, ally.y - t.y) <= d) {
+						stroke(
+							ally.x - 0.75,
+							ally.y + 0.76,
+							4,
+							0.64,
+							0.51,
+							0,
+							t.tiers[1] >= 2 ? "ff9c47" : t.tiers[2] ? "63ff83" : "48e6ff",
+						);
+						if (t === selected || ally === selected)
+							stroke(
+								(t.x + ally.x) / 2,
+								(t.y + ally.y) / 2,
+								0.48,
+								Math.hypot(t.x - ally.x, t.y - ally.y),
+								0.14,
+								Math.atan2(t.y - ally.y, t.x - ally.x),
+								"58eaff.6",
+							);
+					}
+				stroke(
+					t.x + (Math.cos(t.aim) * d) / 2,
+					t.y + (Math.sin(t.aim) * d) / 2,
+					1,
+					d,
+					0.14,
+					t.aim,
+					"67fff4.55",
+				);
+			}
+			if (t.k === 19 && t.feed && feed(g, t) >= 0) {
+				const pool = maps[g.map].pools[feed(g, t)];
+				stroke(
+					(pool.x + t.x) / 2,
+					(pool.y + t.y) / 2,
+					0.41,
+					Math.hypot(pool.x - t.x, pool.y - t.y),
+					0.43,
+					Math.atan2(pool.y - t.y, pool.x - t.x),
+					"ff9542",
+				);
+			}
+			if (t.k === 18 && t.dive)
+				for (let j = 0; j < 14; j++) {
+					const a = (j * Math.PI) / 7,
+						r = range(t) * ((time * 0.25) % 1);
+					stroke(
+						t.x + r * Math.sin(a),
+						t.y + r * Math.cos(a),
+						0.7,
+						1,
+						0.23,
+						-a,
+						"80ffff",
+					);
+				}
+			if (t === selected && t.k === 18 && t.patrol)
+				for (const p of t.patrol)
+					stroke(p.x, p.y, 0.72, 0.95, 0.88, 0.74, "fffbac");
+			if (t === selected && t.k === 10 && t.landing !== undefined) {
+				const end = maps[g.map].route[t.landing];
+				if (end)
+					for (let j = 1; j < 12; j++)
+						stroke(
+							t.x + ((end.x - t.x) * j) / 12,
+							t.y + ((end.y - t.y) * j) / 12,
+							0.7,
+							0.62,
+							0.21,
+							Math.atan2(end.y - t.y, end.x - t.x),
+							gold,
+						);
+			}
+			if (!t.squad) continue;
+			const s = t.squad;
+			for (const q of g.towers)
+				if (t.id < q.id && s.links.includes(q.id)) {
+					stroke(
+						(t.x + q.x) / 2,
+						(t.y + q.y) / 2,
+						0.62,
+						Math.hypot(t.x - q.x, t.y - q.y),
+						0.22,
+						Math.atan2(q.y - t.y, q.x - t.x),
+						"226a78",
+					);
+					const f = time % 1;
+					stroke(
+						t.x + (q.x - t.x) * f,
+						t.y + (q.y - t.y) * f,
+						0.79,
+						1,
+						0.51,
+						0,
+						s.pulse ? "ffe24a" : "46fff7",
+					);
+				}
+			if (t.tiers[2] >= 3) {
+				const q = maps[g.map].route[t.landing ?? 0];
+				if (q)
+					stroke(
+						(t.x + q.x) / 2,
+						(t.y + q.y) / 2,
+						0.46,
+						Math.hypot(t.x - q.x, t.y - q.y),
+						0.86,
+						Math.atan2(q.y - t.y, q.x - t.x),
+						"395667",
+					);
+			}
+			for (const r of s.bots) {
+				liveBots.add(r);
+				const low = prefs.low || liveBots.size > 38;
+				let u = robots.get(r);
+				if (!u || u.low !== low) {
+					u?.p.dispose();
+					u = model(
+						r.kind,
+						t.tiers[0] >= 3
+							? "ff762c"
+							: t.tiers[1] >= 3
+								? "23d5ff"
+								: t.tiers[2] >= 3
+									? "7ce056"
+									: gold,
+						low,
+					);
+					robots.set(r, u);
+				}
+				const h = r.hp / r.max,
+					air = t.tiers[1] >= 3;
+				u.p.position.set(r.x, air ? 4 + 0.32 * Math.sin(time) : 0.4, -r.y);
+				u.p.scaling.setAll(
+					r.kind === "Titan"
+						? 2
+						: r.kind === "Carrier" || r.kind === "Hive"
+							? 1.62
+							: r.kind === "Mini"
+								? 0.54
+								: r.kind === "Mech"
+									? 1.24
+									: 0.91,
+				);
+				u.arm.rotation.x = r.age < 18 ? -1.15 : 0.15 * Math.sin(time);
+				u.face.rotation.z = r.returning ? 0.25 : Math.sin(time * 0.4) * 0.09;
+				u.lamp.material = w.mat(
+					r.excess || h < 0.25 ? "ff354f" : h < 0.6 ? "ffcb35" : "81fa5e",
+				);
+				u.bar.material = u.lamp.material;
+				u.bar.setEnabled(
+					h < 1 ||
+						t === selected ||
+						(!!cursor && Math.hypot(r.x - cursor.x, r.y - cursor.y) < 2),
+				);
+				u.bar.scaling.x = h;
+			}
+		}
+		for (const [r, u] of robots)
+			if (!liveBots.has(r)) {
+				u.p.dispose();
+				robots.delete(r);
+			}
+		for (const e of g.enemies) {
+			if (e.coat)
+				for (let j = 0; j < e.coat; j++)
+					stroke(
+						e.x,
+						e.y + 0.3 * j,
+						2 + j * 0.16,
+						2.4,
+						0.26,
+						0.47 * j,
+						dye[e.dye ?? 0],
+					);
+			if (e.virus)
+				stroke(
+					e.x,
+					e.y,
+					4,
+					(2.7 * e.virus) / 100,
+					0.28,
+					0,
+					e.hacked ? "5effed" : "dc80ff",
+				);
+			if (e.tow) {
+				const t = g.towers.find((t) => t.id === e.hook);
+				if (t)
+					stroke(
+						(t.x + e.x) / 2,
+						(t.y + e.y) / 2,
+						4,
+						Math.hypot(t.x - e.x, t.y - e.y),
+						0.21,
+						Math.atan2(e.y - t.y, e.x - t.x),
+						gold,
+					);
+			}
+		}
+		for (const z of g.zones)
+			stroke(
+				z.x,
+				z.y,
+				0.59,
+				z.mine ? 1.45 : 3.9,
+				z.mine ? 1.45 : 2.6,
+				0.3,
+				z.mine
+					? "ff3854"
+					: z.life > 62
+						? "ff7823"
+						: z.life > 25
+							? "bb5e42"
+							: "655368",
+			);
+		for (const m of g.missiles) {
+			const q = g.enemies.find((e) => e.id === m.target);
+			const a = q ? Math.atan2(q.y - m.y, q.x - m.x) : 0;
+			stroke(m.x, m.y, 2, 2, 0.76, a, "fff2c0");
+			stroke(m.x - Math.cos(a), m.y - Math.sin(a), 2, 0.84, 0.53, a, "26efeb");
 		}
 		while (i < rays.length) rays[i++].setEnabled(false);
 	};

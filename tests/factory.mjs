@@ -35,11 +35,12 @@ try {
 		await p.evaluate(() => [state().map, state().target, state().hero]),
 		[1, 60, 1],
 	);
-	await click("buy8");
+	await p.evaluate(() => (state().cash = 1500));
+	await click("buy18");
 	await map(40, 37);
 	await click("heroBtn");
 	await map(23, 22);
-	await p.waitForFunction(() => state().champion && state().towers[0].k === 8);
+	await p.waitForFunction(() => state().champion && state().towers[0].k === 18);
 	await click("play");
 	await p.waitForFunction(() => state().tick > 5);
 	await click("pause");
@@ -81,9 +82,9 @@ try {
 	await p.screenshot({ path: "artifacts/income.png" });
 	await p.waitForSelector(".chuteIncome", { state: "detached" });
 	await click("towerTab");
-	await p.hover("#buy9");
+	await p.hover("#buy5");
 	await p.waitForSelector("#tooltip");
-	assert.match(await p.innerText("#tooltip"), /penetrate plates/);
+	assert.match(await p.innerText("#tooltip"), /Reveals clear/);
 	assert.deepEqual(errors, []);
 	console.log("factory passed");
 } finally {

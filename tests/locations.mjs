@@ -53,7 +53,7 @@ try {
 		lab.tiers = [0, 5, 0];
 		g.recruit({ x: 52, y: 26 });
 		g.champion.xp = 8;
-		g.place({ x: 39, y: 20 }, 2).tiers = [5, 0, 0];
+		g.place({ x: 39, y: 20 }, 19).tiers = [5, 0, 0];
 		g.play();
 		g.pending = Array(200).fill(0);
 		return g.champion.id;

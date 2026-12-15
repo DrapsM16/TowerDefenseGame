@@ -131,6 +131,7 @@ export function research(
 		dialog.innerHTML = `<div class="bpHead"><h2>Blueprints</h2><button id="return">Close ×</button></div><div id="catalog">${rack(g)}</div>`;
 		get("return").onclick = () => dialog.close();
 		names.forEach((_, i) => {
+			if (!get(`tab${i}`)) return;
 			get(`tab${i}`).onclick = () => {
 				k = i;
 				p = 0;

@@ -4,6 +4,7 @@ export const prefs = {
 	destruction: 50,
 	shots: 40,
 	autoPause: false,
+	chatter: true,
 	music: 30,
 	effects: 45,
 	ambient: 15,

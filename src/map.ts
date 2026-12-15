@@ -355,7 +355,8 @@ export const at = (d: number, map = 0) => {
 	const r = maps[map].route;
 	return r[Math.max(0, Math.min(r.length - 1, Math.round(d * 4)))];
 };
-export const footprint = (k?: number) => (k === 3 || k === 7 ? 4.9 : 2.45);
+export const footprint = (k?: number) =>
+	k === 3 || k === 7 || k === 17 ? 4.9 : 2.45;
 export function terrain(p: Point, map: number, k: number) {
 	let gap = Infinity;
 	for (const { edges } of maps[map].pools) {
@@ -371,10 +372,16 @@ export function terrain(p: Point, map: number, k: number) {
 		gap = Math.min(gap, inside ? -nearest : nearest);
 	}
 	if (gap <= -2.25)
-		return k === 8 || k === 9 ? "" : "Land tower • move off the molten plastic";
+		return k === 8 || k === 9 || k === 18
+			? ""
+			: "Land tower • move off the molten plastic";
 	if (gap < 2.3 + footprint(k) - 2.45)
 		return "Keep the entire base inside or outside the pool";
-	return k === 8 ? "Melt Pump • place in molten plastic" : "";
+	return k === 18
+		? "Submersible • place in molten plastic"
+		: k === 8
+			? "Melt Pump • place in molten plastic"
+			: "";
 }
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export function fits(

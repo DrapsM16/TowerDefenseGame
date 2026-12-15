@@ -1,3 +1,4 @@
+import { upgrades } from "./catalog";
 import { yieldCount } from "./towers";
 import type { Tower } from "./towers";
 export const paths = [
@@ -314,6 +315,11 @@ export const paths = [
 		],
 	],
 ];
+for (const [id, rows] of Object.entries(upgrades))
+	paths[+id] = rows.map((row) => [
+		...row.map((s) => s.split("|")[0]),
+		row[4].split("|")[1],
+	]);
 export const unlock = [100, 350, 1250, 4500, 15000];
 export function allowed(t: Tower, p: number) {
 	return (
@@ -326,6 +332,7 @@ export function allowed(t: Tower, p: number) {
 }
 export function details(t: Tower, p: number) {
 	const n = t.tiers[p];
+	if (upgrades[t.k]) return upgrades[t.k][p][Math.min(4, n)].split("|")[1];
 	if (t.k === 10 && p === 2 && n === 3)
 		return "Grabs Benchy XL • heavier hulls still immune";
 	if (t.k >= 10 && n < 4)
@@ -414,6 +421,9 @@ export function details(t: Tower, p: number) {
 export function capability(t: Tower, hub = false) {
 	const [a, b, c] = t.tiers,
 		k = t.k;
+	if (k === 5) return "Scans all in range every 2s • reveals clear + cloak";
+	if (upgrades[k])
+		return `${(k === 17 || k === 10 ? b >= 1 : a >= 2) || hub ? "Detects clear + cloak" : "No hidden detection"} · ${k === 10 ? (c >= 2 ? "Heavy cable" : "Limited lift") : (k === 17 ? a : c) >= 2 || hub ? "Armour piercing" : "Reduced vs plates"}`;
 	if (k === 9)
 		return `Allies in range • Clear + cloak detection · Armour damage ×${2 + c * 0.5}`;
 	if (k === 3)

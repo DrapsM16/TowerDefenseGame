@@ -24,24 +24,19 @@ function positions(map: number) {
 }
 for (let m = Number(process.env.FIRST_MAP ?? 0); m < maps.length; m++) {
 	const spots = positions(m);
-	for (const goal of [40, 60, 80, 100])
-		for (const hero of [0, 1, 2]) {
+	for (const goal of process.env.FINAL ? [100] : [40, 60, 80, 100])
+		for (const hero of [1]) {
 			const g = new Game().nextMatch(m, goal);
 			g.hero = hero;
 			const next = () => spots.find((p) => fits(p, g.towers, m))!;
-			g.recruit(next());
+			g.place(next(), 1);
 			g.place(next(), 0);
 			let leak = 0,
 				earned = 0,
 				firstFive = 0;
 			for (let w = 1; w <= goal; w++) {
-				for (const k of process.env.NO_FARM
-					? [1, 2, 9]
-					: process.env.HUB_FIRST
-						? [1, 2, 9, 3]
-						: process.env.MARK
-							? [1, 2, 3, 9, 5, 4]
-							: [1, 2, 3, 9])
+				if (w >= 6 && !g.champion && g.cash >= 650) g.recruit(next());
+				for (const k of [19, 5, 3, 17, 10, 18])
 					if (!g.towers.some((t) => t.k === k)) {
 						const placement =
 							k === 3 && process.env.EDGE_FARM
@@ -54,28 +49,27 @@ for (let m = Number(process.env.FIRST_MAP ?? 0); m < maps.length; m++) {
 									)
 								: undefined;
 						const site =
+							(k === 18
+								? maps[m].pools.find((p) => !g.reason(p, 18))
+								: undefined) ??
 							placement ??
 							spots.find((p) => fits(p, g.towers, m, k) && !terrain(p, m, k));
 						if (!site) continue;
-						g.place(site, k);
+						g.place({ x: site.x, y: site.y }, k);
 						break;
 					}
 				for (const t of g.towers) {
-					if (t.k >= 12) continue;
-					const focused = process.env.FOCUS && t.k === 1;
+					if (t.k >= 12 && t.k < 15) continue;
+					const focused = t.k === 1;
 					const lead = focused && t === g.towers.find((q) => q.k === 1);
 					const side =
-						t.k === 3 ? Number(process.env.FARM_PATH ?? 0) : lead ? 0 : 2;
-					const cross = focused && !lead ? 1 : 0;
-					for (const p of [
-						cross,
-						cross,
-						t.k === 3 && side === 1 ? 1 : 2,
-						t.k === 3 && side === 1 ? 1 : 2,
-						side,
-						side,
-						side,
-					]) {
+						t.k === 3
+							? Number(process.env.FARM_PATH ?? 0)
+							: lead || t.k === 19
+								? 0
+								: 2;
+					const cross = focused && !lead ? 1 : side === 0 ? 2 : 0;
+					for (const p of [cross, cross, side, side, side, side, side]) {
 						if ((t.k === 3 || focused) && p !== side && t.tiers[p] >= 2)
 							continue;
 						if (g.plans[t.k][p] === t.tiers[p]) g.research(t.k, p);
@@ -118,6 +112,8 @@ for (let m = Number(process.env.FIRST_MAP ?? 0); m < maps.length; m++) {
 				if (!leak && g.lives < hp) leak = w;
 				for (const t of g.towers)
 					if (!process.env.NO_COLLECTION) earned += g.collect(t.id);
+				if (ticks >= 8000)
+					throw Error(JSON.stringify([m, w, g.enemies.slice(0, 2)]));
 				if (g.status) break;
 			}
 			console.log(

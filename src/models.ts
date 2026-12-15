@@ -1,3 +1,4 @@
+import { machine } from "./machines";
 import { accents } from "./badges";
 import "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -32,7 +33,10 @@ export function models(w: ReturnType<typeof art>, field = false) {
 				p,
 			).rotation.y = -a;
 		}
-		if (t.k >= 12 && t.k < 15) {
+		const animate = t.k >= 17 ? machine(w, head, t) : undefined;
+		if (t.k >= 17) {
+			animate?.(t);
+		} else if (t.k >= 12 && t.k < 15) {
 			const role = t.k - 12,
 				lv = heroLevel(t),
 				trim = [gold, "79ffbf", "c2fcff"][role];
@@ -48,6 +52,41 @@ export function models(w: ReturnType<typeof art>, field = false) {
 					box(trim, -1.5, s * 2.85, 2.67, 0.65, 0.58, 2.85, head).rotation.x =
 						s * 0.42;
 				if (lv >= 9) box(gold, 0.65, s * 1.64, 2.69, 1.7, 0.34, 1.04, head);
+			}
+			if (t.k === 13) {
+				box(metal, -1, 0, 3.73, 0.17, 0.16, 2, head).rotation.z = 0.23;
+				disk("f367ff", -1.21, 0, 4.75, 0.22, 0.32, head);
+				for (let j = 0; j < lv; j++) {
+					const a = (j * Math.PI) / 10;
+					box(
+						j < 10 ? "67eeff" : "d989ff",
+						2.08 * Math.cos(a),
+						2.08 * Math.sin(a),
+						0.14,
+						0.28,
+						0.32,
+						0.22,
+						head,
+					);
+				}
+				if (lv >= 11)
+					for (const i of [-1, 1]) {
+						disk("b158ff", -0.4, i * 2.42, 3.7, 0.62, 0.53, head);
+						disk("80fffa", -0.4, i * 2.42, 4, 0.4, 0.15, head);
+					}
+				if (lv >= 16) disk("6aeaff.55", 0, 0, 4.35, 2.56, 0.13, head);
+				if (lv === 20)
+					for (const i of [-1, 1])
+						box(
+							"db73ff",
+							-0.65,
+							i * 2.3,
+							2.85,
+							0.54,
+							2.4,
+							1.2,
+							head,
+						).rotation.x = i * 0.65;
 			}
 			if (lv >= 3) disk(trim, 0, 0, 3.66, 0.69, 0.62, head, 6);
 			if (lv >= 6) box(trim, 1.34, 0, 3.11, 0.61, 3.56, 0.4, head);
@@ -476,7 +515,8 @@ export function models(w: ReturnType<typeof art>, field = false) {
 		return {
 			p,
 			head,
-			key: [t.k, ...t.tiers, t.k >= 12 ? heroLevel(t) : 0].join(),
+			animate,
+			key: [t.k, ...t.tiers, t.k >= 12 && t.k < 15 ? heroLevel(t) : 0].join(),
 		};
 	}
 	const units = new Map<number, ReturnType<typeof make>>();
@@ -543,7 +583,8 @@ export function models(w: ReturnType<typeof art>, field = false) {
 			let u = units.get(t.id);
 			if (
 				u &&
-				u.key !== [t.k, ...t.tiers, t.k >= 12 ? heroLevel(t) : 0].join()
+				u.key !==
+					[t.k, ...t.tiers, t.k >= 12 && t.k < 15 ? heroLevel(t) : 0].join()
 			) {
 				u.p.dispose();
 				u = undefined;
@@ -552,6 +593,8 @@ export function models(w: ReturnType<typeof art>, field = false) {
 				u = make(t);
 				units.set(t.id, u);
 			}
+			u.p.position.set(t.x, 0, -t.y);
+			u.animate?.(t);
 			print(t, u);
 			u.head.rotation.y = t.aim;
 		}
