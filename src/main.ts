@@ -1,106 +1,523 @@
-import {music,sound,prefs} from "./audio"
-import {save,load,encode,decode,slot,warning} from "./save"
-import {paths,details} from "./paths";import {activate,kinds} from "./combat"
-import {foes} from "./foes"
-import {Engine} from '@babylonjs/core/Engines/engine'
-import {Scene} from '@babylonjs/core/scene'
-import {art,colors} from './art'
-import {Game,Clock} from './sim'
-import {models} from './models'
-import {names,cost,modes,tower,type Tower} from './towers'
-import {dist,type Point} from './map'
-import './style.css'
-const el=(id:string)=>document.getElementById(id)!
-const canvas=document.querySelector('canvas')!,engine=new Engine(canvas,true),scene=new Scene(engine),world=art(scene)
-const renderFoes=foes(world)
-let g=await load(),clock=new Clock(),draw=models(world),choice=-1,pick:Tower|undefined,mouse:Point|undefined,inspect=false,prior=true
-async function restart(){if(!g.sandbox){const fresh=new Game();fresh.playerXP=g.playerXP;fresh.xp=g.xp;g=fresh;await save(g)}location.reload()}
-const btn=(id:string,title:string,txt:string)=>'<button id="'+id+'" title="'+title+'" aria-label="'+title+'">'+txt+'</button>'
-function icon(i:number){return '<svg viewBox="0 0 96 70" stroke="#172844" stroke-width="4" stroke-linejoin="round"><ellipse cx="48" cy="55" rx="33" ry="10" fill="#627897"/><ellipse cx="48" cy="50" rx="32" ry="10" fill="#fff"/><g fill="#'+colors[i]+'">'+[
-'<path d="M32 50V23H55V50Z"/><rect x="17" y="9" rx="8" width="44" height="28"/><circle cx="33" cy="23" r="7" fill="#fff"/><path fill="#ccc" d="M61 14L87 22V32L61 32Z"/>',
-'<path d="M34 48L30 20H55L60 48Z"/><rect x="14" y="8" width="58" height="28" rx="12" fill="white"/><circle cx="69" cy="22" r="16"/><path stroke="white" d="M68 22H94"/>',
-'<rect x="27" y="12" width="40" height="42" rx="9"/><rect x="37" y="4" width="20" height="10" fill="white"/><path stroke="white" stroke-width="6" d="M47 24V44M37 34H57"/>',
-'<rect x="30" y="30" width="36" height="21"/><rect x="21" y="9" width="50" height="27"/><ellipse cx="68" cy="22" rx="12" ry="17" fill="white"/><ellipse cx="68" cy="22" rx="5" ry="7" fill="#34486a"/><path d="M32 11V35M42 11V35"/>'][i]+'</g></svg>'}
-el('hud').innerHTML='<header><div class="pill"><span style="color:#ff546e">♥</span> <b id="hp"></b></div><div class="pill">🧵 <b id="grams"></b> g</div><div class="grow"></div><div class="pill" id="wave"></div>'+btn('eye','Inspect • I','◉')+btn('settings','Settings','⚙')+'</header><aside>'+names.map((n,k)=>'<button class="shop" id="buy'+k+'" style="--paint:#'+colors[k]+'" title="'+n+'">'+icon(k)+'<span>'+n+'</span><b>'+cost[k]+' g</b></button>').join('')+'<div class="grow"></div>'+btn('auto','Auto-start waves','Auto')+'<div class="row">'+btn('pause','Pause','Ⅱ')+btn('play','Start or resume','▶')+btn('speed','Fast forward','1×')+'</div></aside><article id="panel" hidden></article><footer><div id="abilities"></div><span id="note"></span></footer>'
-const panel=el('panel')
-function close(){choice=-1;pick=undefined;panel.hidden=true;mouse=undefined;document.querySelectorAll('.shop').forEach(b=>b.classList.remove('on'))}
-function select(t:Tower){close();pick=t;panel.hidden=false
-panel.innerHTML='<div class="row"><h2 class="grow">'+names[t.k]+'</h2>'+btn('x','Close','×')+'</div><small id="stats"></small><select id="target">'+modes.map((s,i)=>'<option '+(t.mode===i?'selected':'')+'>'+s+'</option>').join('')+'</select><div id="paths"></div>'+btn('sell','Sell tower','Sell • '+Math.floor(t.spent*.7)+' g')
-el("paths").innerHTML=[0,1,2].map(i=>btn("tier"+i,"Upgrade path "+(i+1),"")).join("");for(let i=0;i<3;i++)el("tier"+i).onclick=()=>g.upgrade(t,i)
-el('target').onchange=e=>t.mode=(e.target as HTMLSelectElement).selectedIndex
-el('sell').onclick=()=>{if(t.left)g.cancel(t);else g.sell(t);close()};el('x').onclick=close}
-function resize(){engine.resize();world.resize()}
-window.onresize=resize
-function toggle(){inspect=!inspect;if(inspect){prior=g.paused;g.paused=true;close()}else g.paused=prior
-document.body.classList.toggle('inspect',inspect);el('hud').hidden=inspect;world.inspection(inspect);resize()}
-el('eye').onclick=toggle
-el('settings').onclick=()=>{
- if(g.status)return
- g.paused=true;close();panel.hidden=false
- panel.innerHTML='<h2>Workshop • Guest '+slot+'</h2><strong>Level '+(1+Math.floor(g.playerXP/250))+' • '+g.playerXP%250+'/250 XP</strong><small>Additional machines arrive in a future release.</small>'+names.map((n,i)=>n+' • '+Math.floor(g.xp[i])+' XP').join('<br>')+'<div class="row">'+[1,2,3].map(i=>btn('guest'+i,'Switch profile','Guest '+i)).join('')+'</div><small>Right drag to pan • Wheel to zoom • I to inspect and return</small><div id="prefs"></div>'+btn('lab','Sandbox','Sandbox')+btn('export','Backup','Export save')+'<label>Import<input type="file" id="import" accept=".json"></label>'+btn('reset','Restart','Restart run')+btn('x','Close','Close')
-// Profile settings
-const settings=el('prefs')
-settings.innerHTML=(Object.keys(prefs) as (keyof typeof prefs)[]).map(k=>'<label>'+({motion:'Reduced motion',low:'Low graphics',ui:'UI',ambient:'Ambience',music:'Music',effects:'Effects'})[k]+'<input id="opt'+k+'" '+(typeof prefs[k]==='boolean'?'type="checkbox" '+(prefs[k]?'checked':''):'type="range" min="0" max="100" value="'+prefs[k]+'"')+'></label>').join('')
-settings.oninput=e=>{const f=e.target as HTMLInputElement;Object.assign(prefs,{[f.id.slice(3)]:f.type==='checkbox'?f.checked:Number(f.value)});localStorage.setItem('mix',JSON.stringify(prefs));quality()}
- for(let i=1;i<=3;i++)el('guest'+i).onclick=async()=>{await save(g);localStorage.setItem('guest',String(i));location.reload()}
- el('lab').onclick=async()=>{await save(g);sandbox()}
- el('reset').onclick=()=>{if(confirm('Restart this run? Earned XP stays.'))restart()}
- el('x').onclick=close
- ;(el('export') as HTMLButtonElement).disabled=g.sandbox
- el('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([encode(g)]));a.download='DrapsLabs-'+slot+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
- el('import').onchange=async e=>{const f=(e.target as HTMLInputElement).files?.[0];if(!f)return;try{let run=decode(await f.text());if(confirm('Replace this guest save?')){g=run;g.paused=true;await save(g);location.reload()}}catch{alert('Invalid or damaged save')}}
+import { music, sound, prefs } from "./audio";
+import { save, load, encode, decode, slot, warning } from "./save";
+import { paths, details } from "./paths";
+import { activate, kinds } from "./combat";
+import { foes } from "./foes";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { Scene } from "@babylonjs/core/scene";
+import { art, colors } from "./art";
+import { Game, Clock } from "./sim";
+import { models } from "./models";
+import { names, cost, modes, tower, type Tower } from "./towers";
+import { dist, type Point } from "./map";
+import "./style.css";
+const el = (id: string) => document.getElementById(id) as HTMLElement;
+const canvas = document.querySelector("canvas") as HTMLCanvasElement,
+	engine = new Engine(canvas, true),
+	scene = new Scene(engine),
+	world = art(scene);
+const renderFoes = foes(world);
+let g = await load(),
+	clock = new Clock(),
+	draw = models(world),
+	choice = -1,
+	pick: Tower | undefined,
+	mouse: Point | undefined,
+	inspect = false,
+	prior = true;
+async function restart() {
+	if (!g.sandbox) {
+		const fresh = new Game();
+		fresh.playerXP = g.playerXP;
+		fresh.xp = g.xp;
+		g = fresh;
+		await save(g);
+	}
+	location.reload();
 }
-let last=''
-function checkpoint(){if(g.sandbox)return;const key=[g.cleared,g.status,g.cash,g.paused,g.running,g.auto,g.speed,g.id,g.towers.map(t=>t.mode)].join()
- if((g.paused||last.split(',')[0]!==String(g.cleared))&&last!==key){last=key;void save(g)}}
-window.addEventListener('pagehide',()=>void save(g))
-if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js')
-el('play').onclick=()=>g.play();el('pause').onclick=()=>g.paused=true;el('speed').onclick=()=>g.speed=g.speed%3+1;el('auto').onclick=()=>g.auto=!g.auto
-names.forEach((_,i)=>{const b=el('buy'+i);b.onclick=()=>{let last=choice;close();if(last!==i){choice=i;b.classList.add('on')}}})
-function pointer(e:MouseEvent){const a=world.point(e);if(e.shiftKey){a.x=Math.round(a.x/5)*5;a.y=Math.round(a.y/5)*5}return a}
-canvas.onpointermove=e=>mouse=pointer(e)
-canvas.onpointerleave=()=>mouse=undefined
-canvas.onclick=e=>{if(inspect||g.status)return;const p=pointer(e)
-if(choice>=0){if(g.place(p,choice)){sound("place");close()};return}
-let t=g.towers.find(t=>dist(t,p)<2.7);if(t)select(t);else close()}
-window.onkeydown=e=>{if(e.key==='Escape')inspect?toggle():close();if(e.key==='i')toggle();if(!inspect&&e.key===' '&&e.target===document.body){e.preventDefault();if(g.paused)g.play();else g.paused=true}}
-function label(id:string,v:string|number){if(el(id).textContent!==String(v))el(id).textContent=String(v)}
-function upgrades(t:Tower){
- label('stats',Math.round(t.damage)+' DMG • '+t.kills+' recycled • '+Math.floor(g.xp[t.k])+' type XP')
- for(let i=0;i<3;i++){const b=el('tier'+i) as HTMLButtonElement,n=t.tiers[i],path=paths[t.k][i]
- const msg=g.lock(t,i),s='<strong>'+n+'/5</strong> '+path[Math.min(n,4)]+'<small>'+details(t,i)+' • '+(n===5?'MAX':msg||g.price(t,i)+' g')+'</small>'
- if(b.innerHTML!==s)b.innerHTML=s;b.disabled=!!msg}
+const btn = (id: string, title: string, txt: string) =>
+	'<button id="' +
+	id +
+	'" title="' +
+	title +
+	'" aria-label="' +
+	title +
+	'">' +
+	txt +
+	"</button>";
+function icon(i: number) {
+	return (
+		'<svg viewBox="0 0 96 70" stroke="#172844" stroke-width="4" stroke-linejoin="round"><ellipse cx="48" cy="55" rx="33" ry="10" fill="#627897"/><ellipse cx="48" cy="50" rx="32" ry="10" fill="#fff"/><g fill="#' +
+		colors[i] +
+		'">' +
+		[
+			'<path d="M32 50V23H55V50Z"/><rect x="17" y="9" rx="8" width="44" height="28"/><circle cx="33" cy="23" r="7" fill="#fff"/><path fill="#ccc" d="M61 14L87 22V32L61 32Z"/>',
+			'<path d="M34 48L30 20H55L60 48Z"/><rect x="14" y="8" width="58" height="28" rx="12" fill="white"/><circle cx="69" cy="22" r="16"/><path stroke="white" d="M68 22H94"/>',
+			'<rect x="27" y="12" width="40" height="42" rx="9"/><rect x="37" y="4" width="20" height="10" fill="white"/><path stroke="white" stroke-width="6" d="M47 24V44M37 34H57"/>',
+			'<rect x="30" y="30" width="36" height="21"/><rect x="21" y="9" width="50" height="27"/><ellipse cx="68" cy="22" rx="12" ry="17" fill="white"/><ellipse cx="68" cy="22" rx="5" ry="7" fill="#34486a"/><path d="M32 11V35M42 11V35"/>',
+		][i] +
+		"</g></svg>"
+	);
 }
-function abilities(){
- const a=g.towers.filter(t=>t.k===2&&t.tiers[0]===5||t.k===3&&t.tiers[1]===5)
- const root=el('abilities')
- if(root.dataset.keys!==a.map(t=>t.id).join()){root.dataset.keys=a.map(t=>t.id).join();root.innerHTML=a.map(t=>btn('act'+t.id,'Activate','')).join('');for(const t of a)el('act'+t.id).onclick=()=>activate(g,t)}
- for(const t of a)label('act'+t.id,(t.k===2?'❄ Freeze':'⚡ Boost')+(t.cd?' '+Math.ceil(t.cd/30)+'s':''))
+el("hud").innerHTML =
+	'<header><div class="pill"><span style="color:#ff546e">♥</span> <b id="hp"></b></div><div class="pill">🧵 <b id="grams"></b> g</div><div class="grow"></div><div class="pill" id="wave"></div>' +
+	btn("eye", "Inspect • I", "◉") +
+	btn("settings", "Settings", "⚙") +
+	"</header><aside>" +
+	names
+		.map(
+			(n, k) =>
+				'<button class="shop" id="buy' +
+				k +
+				'" style="--paint:#' +
+				colors[k] +
+				'" title="' +
+				n +
+				'">' +
+				icon(k) +
+				"<span>" +
+				n +
+				"</span><b>" +
+				cost[k] +
+				" g</b></button>",
+		)
+		.join("") +
+	'<div class="grow"></div>' +
+	btn("auto", "Auto-start waves", "Auto") +
+	'<div class="row">' +
+	btn("pause", "Pause", "Ⅱ") +
+	btn("play", "Start or resume", "▶") +
+	btn("speed", "Fast forward", "1×") +
+	'</div></aside><article id="panel" hidden></article><footer><div id="abilities"></div><span id="note"></span></footer>';
+const panel = el("panel");
+function close() {
+	choice = -1;
+	pick = undefined;
+	panel.hidden = true;
+	mouse = undefined;
+	document.querySelectorAll(".shop").forEach((b) => {
+		b.classList.remove("on");
+	});
 }
-function sandbox(){close();g.sandbox=true;g.cash=999999;g.lives=999999;g.auto=false
- panel.hidden=false;panel.innerHTML='Sandbox • progress disabled<input type="number" min="1" max="40" id="num" value="1">'+btn('jump','Start wave','Jump to wave')+'<select id="foe">'+kinds.map(k=>'<option>'+k+'</option>').join('')+'</select>'+btn('spawn','Spawn','Spawn enemy')+btn('x','Close','Close')
- el('jump').onclick=()=>{g.status='';g.enemies=[];g.running=false;g.wave=Math.min(40,Math.max(1,Math.floor(Number((el('num') as HTMLInputElement).value)||1)))-1;g.play();close()}
- el('spawn').onclick=()=>{if(!g.running){g.wave=Math.max(1,g.wave);g.running=true}g.spawn((el('foe') as HTMLSelectElement).selectedIndex);g.paused=false}
- el('x').onclick=close}
-function hud(){
-if(g.status&&!el("again")){close();panel.hidden=false;panel.innerHTML="<h2>"+g.status+"</h2>Wave "+g.wave+" • "+g.towers.reduce((n,t)=>n+t.kills,0)+" recycled"+btn("again","Play again","Play again");el("again").onclick=restart}
-label("hp",g.sandbox?"LAB":g.lives);label('grams',g.cash);label('wave','▰ '+g.wave+' / 40');label('speed',g.speed+'×');el('auto').classList.toggle('on',g.auto)
-label('note',warning?warning:choice>=0?(mouse&&g.reason(mouse,choice)||'Click to print • Shift snaps • Esc cancels'):g.paused?(g.running?"Paused":"Next   "+g.preview()):g.enemies.some(e=>e.warning)?"⚠ Boss releasing reinforcements":"")
-if(pick)label('sell',pick.left?'Cancel print +'+pick.price+' g':'Sell • '+Math.floor(pick.spent*.7)+' g');if(pick)upgrades(pick);abilities()
+function select(t: Tower) {
+	close();
+	pick = t;
+	panel.hidden = false;
+	panel.innerHTML =
+		'<div class="row"><h2 class="grow">' +
+		names[t.k] +
+		"</h2>" +
+		btn("x", "Close", "×") +
+		'</div><small id="stats"></small><select id="target">' +
+		modes
+			.map((s, i) => `<option ${t.mode === i ? "selected" : ""}>${s}</option>`)
+			.join("") +
+		'</select><div id="paths"></div>' +
+		btn("sell", "Sell tower", `Sell • ${Math.floor(t.spent * 0.7)} g`);
+	el("paths").innerHTML = [0, 1, 2]
+		.map((i) => btn(`tier${i}`, `Upgrade path ${i + 1}`, ""))
+		.join("");
+	for (let i = 0; i < 3; i++) el(`tier${i}`).onclick = () => g.upgrade(t, i);
+	el("target").onchange = (e) =>
+		(t.mode = (e.target as HTMLSelectElement).selectedIndex);
+	el("sell").onclick = () => {
+		if (t.left) g.cancel(t);
+		else g.sell(t);
+		close();
+	};
+	el("x").onclick = close;
 }
-function quality(){engine.setHardwareScalingLevel(prefs.low?1.6:1);resize()}
-quality()
-let priorEnemies=new Map<number,number>(),jobs=0,wave=0
-function audio(){
- music(g)
- const now=g.towers.filter(t=>t.left).length
- if(jobs>now)sound('done')
- jobs=now
- if(g.wave!==wave&&g.wave%20===0)sound('boss')
- wave=g.wave
- for(const e of g.enemies)priorEnemies.delete(e.id)
- for(const k of priorEnemies.values()){sound(k===4||k>=7?'robot':'plastic');break}
- priorEnemies=new Map(g.enemies.map(e=>[e.id,e.k]))
+function resize() {
+	engine.resize();
+	world.resize();
 }
-Object.assign(window,{state:()=>g})
-engine.runRenderLoop(()=>{clock.advance(g,Math.min(engine.getDeltaTime(),250));audio();world.move(prefs.motion?0:g.tick/30);draw(g.towers,choice>=0&&mouse?tower(mouse,choice,-1):pick,!mouse||!g.reason(mouse,choice),choice>=0);renderFoes(g);hud();checkpoint();scene.render()})
+window.onresize = resize;
+function toggle() {
+	if (g.status) return;
+	inspect = !inspect;
+	if (inspect) {
+		prior = g.paused;
+		g.paused = true;
+		close();
+	} else g.paused = prior;
+	document.body.classList.toggle("inspect", inspect);
+	el("hud").hidden = inspect;
+	world.inspection(inspect);
+	resize();
+}
+el("eye").onclick = toggle;
+el("settings").onclick = () => {
+	if (g.status) return;
+	g.paused = true;
+	close();
+	panel.hidden = false;
+	panel.innerHTML =
+		"<h2>Workshop • Guest " +
+		slot +
+		"</h2><strong>Level " +
+		(1 + Math.floor(g.playerXP / 250)) +
+		" • " +
+		(g.playerXP % 250) +
+		"/250 XP</strong><small>Additional machines arrive in a future release.</small>" +
+		names.map((n, i) => `${n} • ${Math.floor(g.xp[i])} XP`).join("<br>") +
+		'<div class="row">' +
+		[1, 2, 3]
+			.map((i) => btn(`guest${i}`, "Switch profile", `Guest ${i}`))
+			.join("") +
+		'</div><small>Right drag to pan • Wheel to zoom • I to inspect and return</small><div id="prefs"></div>' +
+		btn("lab", "Sandbox", "Sandbox") +
+		btn("export", "Backup", "Export save") +
+		'<label>Import<input type="file" id="import" accept=".json"></label>' +
+		btn("reset", "Restart", "Restart run") +
+		btn("x", "Close", "Close");
+	// Profile settings
+	const settings = el("prefs");
+	settings.innerHTML = (Object.keys(prefs) as (keyof typeof prefs)[])
+		.map(
+			(k) =>
+				"<label>" +
+				{
+					motion: "Reduced motion",
+					low: "Low graphics",
+					ui: "UI",
+					ambient: "Ambience",
+					music: "Music",
+					effects: "Effects",
+				}[k] +
+				'<input id="opt' +
+				k +
+				'" ' +
+				(typeof prefs[k] === "boolean"
+					? `type="checkbox" ${prefs[k] ? "checked" : ""}`
+					: `type="range" min="0" max="100" value="${prefs[k]}"`) +
+				"></label>",
+		)
+		.join("");
+	settings.oninput = (e) => {
+		const f = e.target as HTMLInputElement;
+		Object.assign(prefs, {
+			[f.id.slice(3)]: f.type === "checkbox" ? f.checked : Number(f.value),
+		});
+		localStorage.setItem("mix", JSON.stringify(prefs));
+		quality();
+	};
+	for (let i = 1; i <= 3; i++)
+		el(`guest${i}`).onclick = async () => {
+			await save(g);
+			localStorage.setItem("guest", String(i));
+			location.reload();
+		};
+	if (g.sandbox) label("lab", "Leave sandbox");
+	el("lab").onclick = async () => {
+		if (g.sandbox) {
+			location.reload();
+			return;
+		}
+		await save(g);
+		sandbox();
+	};
+	el("reset").onclick = () => {
+		if (confirm("Restart this run? Earned XP stays.")) restart();
+	};
+	el("x").onclick = close;
+	(el("export") as HTMLButtonElement).disabled = g.sandbox;
+	el("export").onclick = () => {
+		const a = document.createElement("a");
+		a.href = URL.createObjectURL(new Blob([encode(g)]));
+		a.download = `DrapsLabs-${slot}.json`;
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+	};
+	el("import").onchange = async (e) => {
+		const f = (e.target as HTMLInputElement).files?.[0];
+		if (!f) return;
+		try {
+			const run = decode(await f.text());
+			if (confirm("Replace this guest save?")) {
+				g = run;
+				g.paused = true;
+				await save(g);
+				location.reload();
+			}
+		} catch {
+			alert("Invalid or damaged save");
+		}
+	};
+};
+let last = "";
+function checkpoint() {
+	if (g.sandbox || inspect) return;
+	const key = [
+		g.cleared,
+		Math.floor(g.tick / 150),
+		g.status,
+		g.cash,
+		g.paused,
+		g.running,
+		g.auto,
+		g.speed,
+		g.id,
+		g.towers.map((t) => t.mode),
+	].join();
+	if (
+		(g.paused ||
+			last.split(",")[0] !== String(g.cleared) ||
+			last.split(",")[1] !== String(Math.floor(g.tick / 150))) &&
+		last !== key
+	) {
+		last = key;
+		void save(g);
+	}
+}
+window.addEventListener("pagehide", () => void save(g));
+if (
+	location.protocol !== "file:" &&
+	import.meta.env.PROD &&
+	"serviceWorker" in navigator
+)
+	navigator.serviceWorker.register("./sw.js");
+el("play").onclick = () => {
+	if (el("prefs") && !panel.hidden) close();
+	g.play();
+};
+el("pause").onclick = () => (g.paused = true);
+el("speed").onclick = () => (g.speed = (g.speed % 3) + 1);
+el("auto").onclick = () => (g.auto = !g.auto);
+names.forEach((_, i) => {
+	const b = el(`buy${i}`);
+	b.onclick = () => {
+		if (g.status) return;
+		const last = choice;
+		close();
+		if (last !== i) {
+			choice = i;
+			b.classList.add("on");
+		}
+	};
+});
+function pointer(e: MouseEvent) {
+	const a = world.point(e);
+	if (e.shiftKey) {
+		a.x = Math.round(a.x / 5) * 5;
+		a.y = Math.round(a.y / 5) * 5;
+	}
+	return a;
+}
+canvas.onpointermove = (e) => (mouse = pointer(e));
+canvas.onpointerleave = () => (mouse = undefined);
+canvas.onclick = (e) => {
+	if (inspect || g.status) return;
+	const p = pointer(e);
+	if (choice >= 0) {
+		const placed = g.place(p, choice);
+		if (placed) {
+			if (!g.running) cosmetic.set(placed.id, performance.now());
+			sound("place");
+			close();
+		}
+		return;
+	}
+	const t = g.towers.find((t) => dist(t, p) < 2.7);
+	if (t) select(t);
+	else close();
+};
+window.onkeydown = (e) => {
+	if (g.status) return;
+	if (e.key === "Escape") inspect ? toggle() : close();
+	if (e.key === "i") toggle();
+	if (!inspect && e.key === " " && e.target === document.body) {
+		e.preventDefault();
+		if (g.paused) g.play();
+		else g.paused = true;
+	}
+};
+function label(id: string, v: string | number) {
+	if (el(id).textContent !== String(v)) el(id).textContent = String(v);
+}
+function upgrades(t: Tower) {
+	label(
+		"stats",
+		Math.round(t.damage) +
+			" DMG • " +
+			t.kills +
+			" recycled • " +
+			Math.floor(g.xp[t.k]) +
+			" type XP",
+	);
+	for (let i = 0; i < 3; i++) {
+		const b = el(`tier${i}`) as HTMLButtonElement,
+			n = t.tiers[i],
+			path = paths[t.k][i];
+		const msg = g.lock(t, i),
+			s =
+				"<strong>" +
+				n +
+				"/5</strong> " +
+				path[Math.min(n, 4)] +
+				"<small>" +
+				details(t, i) +
+				" • " +
+				(n === 5 ? "MAX" : msg || `${g.price(t, i)} g`) +
+				"</small>";
+		if (b.dataset.last !== s) {
+			b.innerHTML = s;
+			b.dataset.last = s;
+		}
+		b.disabled = !!msg;
+	}
+}
+function abilities() {
+	const a = g.towers.filter(
+		(t) => (t.k === 2 && t.tiers[0] === 5) || (t.k === 3 && t.tiers[1] === 5),
+	);
+	const root = el("abilities");
+	if (root.dataset.keys !== a.map((t) => t.id).join()) {
+		root.dataset.keys = a.map((t) => t.id).join();
+		root.innerHTML = a.map((t) => btn(`act${t.id}`, "Activate", "")).join("");
+		for (const t of a) el(`act${t.id}`).onclick = () => activate(g, t);
+	}
+	for (const t of a)
+		label(
+			`act${t.id}`,
+			(t.k === 2 ? "❄ Freeze" : "⚡ Boost") +
+				(t.cd ? ` ${Math.ceil(t.cd / 30)}s` : ""),
+		);
+}
+function sandbox() {
+	close();
+	g.sandbox = true;
+	g.cash = 999999;
+	g.lives = 999999;
+	g.auto = false;
+	panel.hidden = false;
+	panel.innerHTML =
+		'Sandbox • progress disabled<input type="number" min="1" max="40" id="num" value="1">' +
+		btn("jump", "Start wave", "Jump to wave") +
+		'<select id="foe">' +
+		kinds.map((k) => `<option>${k}</option>`).join("") +
+		"</select>" +
+		btn("spawn", "Spawn", "Spawn enemy") +
+		btn("x", "Close", "Close");
+	el("jump").onclick = () => {
+		g.status = "";
+		g.fx = [];
+		g.trails = [];
+		g.enemies = [];
+		g.running = false;
+		g.wave =
+			Math.min(
+				40,
+				Math.max(
+					1,
+					Math.floor(Number((el("num") as HTMLInputElement).value) || 1),
+				),
+			) - 1;
+		g.play();
+		close();
+	};
+	el("spawn").onclick = () => {
+		if (!g.running) {
+			g.wave = Math.max(1, g.wave);
+			g.running = true;
+		}
+		g.spawn((el("foe") as HTMLSelectElement).selectedIndex);
+		g.paused = false;
+	};
+	el("x").onclick = close;
+}
+function hud() {
+	if (g.status && !el("again")) {
+		close();
+		panel.hidden = false;
+		panel.innerHTML =
+			"<h2>" +
+			g.status +
+			"</h2>Wave " +
+			g.wave +
+			" • " +
+			g.towers.reduce((n, t) => n + t.kills, 0) +
+			" recycled" +
+			btn("again", "Play again", "Play again");
+		el("again").onclick = restart;
+	}
+	label("hp", g.sandbox ? "LAB" : g.lives);
+	label("grams", g.cash);
+	label("wave", `▰ ${g.wave} / 40`);
+	label("speed", `${g.speed}×`);
+	el("auto").classList.toggle("on", g.auto);
+	label(
+		"note",
+		g.status
+			? ""
+			: warning
+				? warning
+				: choice >= 0
+					? (mouse && g.reason(mouse, choice)) ||
+						"Click to print • Shift snaps • Esc cancels"
+					: g.paused
+						? g.running
+							? "Paused"
+							: `Next   ${g.preview()}`
+						: g.enemies.some((e) => e.warning)
+							? "⚠ Boss releasing reinforcements"
+							: "",
+	);
+	if (pick)
+		label(
+			"sell",
+			pick.left
+				? `Cancel print +${pick.price} g`
+				: `Sell • ${Math.floor(pick.spent * 0.7)} g`,
+		);
+	if (pick) upgrades(pick);
+	if (!inspect && g.status) el("abilities").hidden = true;
+	abilities();
+}
+function quality() {
+	engine.setHardwareScalingLevel(prefs.low ? 1.6 : 1);
+	resize();
+}
+quality();
+let priorEnemies = new Map<number, number>(),
+	jobs = 0,
+	wave = 0;
+function audio() {
+	music(g);
+	const now = g.towers.filter((t) => t.left).length;
+	if (jobs > now) sound("done");
+	jobs = now;
+	if (g.wave !== wave && g.wave % 20 === 0) sound("boss");
+	wave = g.wave;
+	for (const e of g.enemies) priorEnemies.delete(e.id);
+	for (const k of priorEnemies.values()) {
+		sound(k === 4 || k >= 7 ? "robot" : "plastic");
+		break;
+	}
+	priorEnemies = new Map(g.enemies.map((e) => [e.id, e.k]));
+}
+const cosmetic = new Map<number, number>();
+Object.assign(window, { state: () => g });
+engine.runRenderLoop(() => {
+	clock.advance(g, Math.min(engine.getDeltaTime(), 250));
+	audio();
+	world.move(prefs.motion ? 0 : g.tick / 30);
+	draw(
+		g.towers.map((t) => {
+			const start = cosmetic.get(t.id);
+			if (start === undefined) return t;
+			const f = (performance.now() - start) / 1500;
+			if (g.running || prefs.motion || f >= 1) {
+				cosmetic.delete(t.id);
+				return t;
+			}
+			return { ...t, left: 1 - f, duration: 1 };
+		}),
+		choice >= 0 && mouse ? tower(mouse, choice, -1) : pick,
+		!mouse || !g.reason(mouse, choice),
+		choice >= 0,
+	);
+	renderFoes(g);
+	hud();
+	checkpoint();
+	scene.render();
+});

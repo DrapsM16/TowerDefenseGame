@@ -8,3 +8,4 @@
 - 7. Implement 60 upgrade steps, model changes, signature abilities, sandbox and tier locks. All path orders and cooldowns tested.
 - 8. Add profiles, atomic IndexedDB snapshots, XP and backups. Hash, guest switching and offline reload tested.
 - 9. Synthesize adaptive audio and mechanical feedback with Web Audio. Browser checks include saved mutes and motion controls.
+- 10. Tune late waves, instance repeated parts, ship standalone HTML builder and verify the full campaign. See docs/verification.md.

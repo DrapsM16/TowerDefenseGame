@@ -1,0 +1,128 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+mkdirSync("artifacts", { recursive: true });
+const browser = await chromium.launch({
+	executablePath: process.env.CHROME || "/usr/bin/chromium",
+	args: [
+		"--no-sandbox",
+		"--enable-unsafe-swiftshader",
+		"--use-angle=swiftshader",
+	],
+});
+const p = await browser.newPage({ viewport: { width: 960, height: 540 } });
+const errors = [];
+p.on("pageerror", (e) => errors.push(e.message));
+p.on("console", (m) => {
+	if (m.type() === "error") errors.push(m.text());
+});
+p.on("requestfailed", (r) => errors.push(r.url()));
+p.on("response", (r) => {
+	if (r.status() >= 400) errors.push(r.url());
+});
+async function shot(n) {
+	await p.screenshot({ path: "artifacts/" + n + ".png" });
+}
+async function click(id) {
+	await p.click("#" + id, { timeout: 10000 });
+}
+async function map(x, y) {
+	await p.mouse.click(
+		432 + ((x - 60) * 864) / 124,
+		270 + ((y - 37) * Math.cos(0.35) * 864) / 124,
+	);
+}
+try {
+	await p.goto(process.env.URL || "http://localhost:4173");
+	await p.waitForFunction(() => window.state);
+	console.log("launch");
+	for (const [k, x] of [
+		[0, 44],
+		[1, 57],
+		[2, 68],
+	]) {
+		await click("buy" + k);
+		await map(x, 23);
+	}
+	assert.equal(await p.evaluate(() => state().cash), 100);
+	await map(44, 23);
+	await click("tier0");
+	await p.waitForFunction(() => state().towers[0].tiers[0] === 1);
+	await shot("upgrade");
+	await click("x");
+	await click("speed");
+	await click("speed");
+	await click("play");
+	await p.waitForFunction(() => state().tick >= 90);
+	await shot("combat");
+	console.log("combat");
+	const final = await p.evaluate(() => {
+		const g = state();
+		for (let i = 0; i < 40 && !g.status; i++) {
+			if (!g.running) g.play();
+			let count = 0;
+			while (!g.paused && count++ < 6000) g.step();
+			if (!g.status)
+				for (const t of g.towers)
+					for (const path of [0, 0, 2, 2, 0, 0, 0])
+						if (path !== 2 || t.tiers[2] < 2) g.upgrade(t, path);
+		}
+		return [g.wave, g.status, g.lives, g.cash];
+	});
+	console.log(final);
+	assert.equal(final[1], "Shipment secured");
+	await p.waitForSelector("#again");
+	await shot("victory");
+	await click("again");
+	await p.waitForFunction(() => window.state && state().wave === 0);
+	await click("play");
+	const failed = await p.evaluate(() => {
+		const g = state();
+		for (let i = 0; i < 20 && !g.status; i++) {
+			if (!g.running) g.play();
+			while (!g.paused) g.step();
+		}
+		return [g.status, g.wave];
+	});
+	console.log(failed);
+	assert.equal(failed[0], "Line breached");
+	await p.waitForSelector("#again");
+	await shot("loss");
+	await click("again");
+	await p.waitForFunction(() => window.state && state().wave === 0);
+	await click("settings");
+	await click("lab");
+	await click("x");
+	console.log(
+		await p.evaluate(async () => {
+			const g = state();
+			for (let x = 7; x < 115 && g.towers.length < 50; x += 8)
+				for (let y = 12; y < 69 && g.towers.length < 50; y += 5)
+					g.place({ x, y }, g.towers.length % 4);
+			for (let i = 0; i < 30; i++) g.spawn(i % 8, i * 8);
+			g.play();
+			let t = [],
+				gl = document.querySelector("canvas").getContext("webgl2");
+			for (let i = 0; i < 32; i++)
+				t.push(await new Promise((r) => requestAnimationFrame(r)));
+			const times = t
+				.slice(2)
+				.map((n, i) => n - t[i + 1])
+				.sort((a, b) => a - b);
+			return [
+				g.towers.length,
+				g.enemies.length,
+				gl?.getParameter(
+					gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL,
+				),
+				times[15],
+				times[28],
+			];
+		}),
+	);
+	await shot("stress");
+	assert.deepEqual(errors, []);
+} finally {
+	console.log(errors.slice(0, 4));
+	await browser.close();
+}
