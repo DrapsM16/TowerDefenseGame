@@ -25,6 +25,7 @@ export const powers = [
 	},
 ];
 export class Game {
+	onIncome?(chute: Point & { id: number }, grams: number): void;
 	onMachine?(k: number, tiers: number[]): void;
 	hero = 0;
 	get champion() {
@@ -87,13 +88,17 @@ export class Game {
 		this.autoCollect();
 		return true;
 	}
-	autoCollect() {
-		for (const f of this.fixtures)
-			if (!f.kind)
-				for (const t of this.towers)
-					if (t.k === 3 && dist(t, f) <= powers[0].range) {
-						if (this.collect(t.id)) this.onMachine?.(15, [0, 0, 0]);
-					}
+	autoCollect(source?: Tower) {
+		for (const t of source ? [source] : this.towers) {
+			if (t.k !== 3 || !this.bins[t.id]?.count) continue;
+			const chute = this.fixtures.find(
+				(f) => !f.kind && dist(f, t) <= powers[0].range,
+			);
+			if (!chute) continue;
+			const grams = this.collect(t.id);
+			this.onIncome?.(chute, grams);
+			this.onMachine?.(15, [0, 0, 0]);
+		}
 	}
 	nextMatch(map: number, target: number) {
 		const fresh = new Game();
@@ -170,12 +175,7 @@ export class Game {
 		}
 		bin.count += n;
 		if (n > 0) this.onMachine?.(3, t.tiers);
-		if (
-			n > 0 &&
-			this.fixtures.some((f) => !f.kind && dist(f, t) <= powers[0].range)
-		) {
-			if (this.collect(t.id)) this.onMachine?.(15, [0, 0, 0]);
-		}
+		if (n > 0) this.autoCollect(t);
 		if (!this.sandbox) this.work[3] += 20 * n;
 		return bin;
 	}

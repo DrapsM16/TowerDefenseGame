@@ -401,6 +401,24 @@ test("Recycler drops wait for clicks, auto-collect only inside range, never twic
 	assert.equal(copy.collect(far.id), 20);
 	assert.deepEqual(copy.inventory, [1, 0]);
 });
+test("chute reports banked and newly produced grams only to the collecting fixture", () => {
+	const g = new Game();
+	g.cash = 5000;
+	const t = g.place({ x: 106, y: 23 }, 3)!;
+	const payouts: number[][] = [];
+	g.onIncome = (chute, grams) => payouts.push([chute.id, grams]);
+	g.drop(t, 2);
+	g.collect(t.id);
+	assert.deepEqual(payouts, []);
+	g.drop(t, 3);
+	assert.ok(g.deploy({ x: 96, y: 23 }, 0));
+	g.drop(t, 1);
+	g.autoCollect();
+	assert.deepEqual(payouts, [
+		[g.fixtures[0].id, 60],
+		[g.fixtures[0].id, 20],
+	]);
+});
 test("map payout once and inventory survives restart", () => {
 	for (const target of [40, 60, 80, 100]) {
 		const g = new Game().nextMatch(2, target);

@@ -76,6 +76,10 @@ try {
 		);
 	});
 	assert.equal(await p.evaluate(() => state().cash), cash + 80);
+	await p.waitForSelector(".chuteIncome");
+	assert.equal(await p.innerText(".chuteIncome"), "+40 g");
+	await p.screenshot({ path: "artifacts/income.png" });
+	await p.waitForSelector(".chuteIncome", { state: "detached" });
 	await click("towerTab");
 	await p.hover("#buy9");
 	await p.waitForSelector("#tooltip");

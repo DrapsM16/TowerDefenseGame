@@ -60,7 +60,27 @@ export function pickups(w: ReturnType<typeof art>, canvas: HTMLCanvasElement) {
 		return { p, node, collect, born: performance.now() };
 	}
 	const items = new Map<Curl, ReturnType<typeof make>>();
+	const payouts = new Map<
+		number,
+		{ node: HTMLSpanElement; point: Point; grams: number; born: number }
+	>();
+	function income(chute: Point & { id: number }, grams: number) {
+		const born = performance.now();
+		let item = payouts.get(chute.id);
+		if (!item) {
+			const node = document.createElement("span");
+			node.className = "chuteIncome";
+			document.getElementById("hud")?.prepend(node);
+			item = { node, point: chute, grams: 0, born };
+			payouts.set(chute.id, item);
+		}
+		item.grams = grams + (born - item.born < 200 ? item.grams : 0);
+		item.born = born;
+		item.node.textContent = "+" + item.grams.toLocaleString("en-CA") + " g";
+	}
 	function clear() {
+		for (const { node } of payouts.values()) node.remove();
+		payouts.clear();
 		for (const { node, p } of items.values()) {
 			node.remove();
 			p.dispose();
@@ -71,6 +91,25 @@ export function pickups(w: ReturnType<typeof art>, canvas: HTMLCanvasElement) {
 	return (g: Game) => {
 		const live = new Set<Curl>(),
 			now = performance.now();
+		g.onIncome = income;
+		for (const [id, { node, point, born }] of payouts) {
+			const age = (now - born) / 1350;
+			if (age >= 1 || !g.fixtures.some((f) => f === point)) {
+				node.remove();
+				payouts.delete(id);
+				continue;
+			}
+			const pos = Vector3.Project(
+				new Vector3(point.x, 4, -point.y),
+				Matrix.Identity(),
+				w.cam.getTransformationMatrix(),
+				w.cam.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight),
+			);
+			node.style.left = pos.x + "px";
+			node.style.top =
+				Math.max(70, pos.y - 15 - (prefs.motion ? 0 : age * 27)) + "px";
+			node.style.opacity = String(Math.min(1, (1 - age) * 3));
+		}
 		for (const t of g.towers) {
 			const b = g.bins[t.id];
 			if (!b?.count || g.status || t.k !== 3) continue;

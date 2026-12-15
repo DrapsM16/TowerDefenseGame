@@ -105,3 +105,16 @@
 #hud .poop[hidden] {
 	display: none;
 }
+#hud .chuteIncome {
+	position: absolute;
+	z-index: 1;
+	transform: translate(-50%, -100%);
+	pointer-events: none;
+	white-space: nowrap;
+	font-size: clamp(16px, 1.55vw, 24px);
+	font-weight: 1000;
+	color: #81ffc0;
+	-webkit-text-stroke: 4px #09253a;
+	paint-order: stroke fill;
+	text-shadow: 0 3px #09253a;
+}
