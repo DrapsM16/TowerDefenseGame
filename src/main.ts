@@ -36,14 +36,15 @@ names.forEach((_,i)=>{const b=el('buy'+i);b.onclick=()=>{let last=choice;close()
 function pointer(e:MouseEvent){const a=world.point(e);if(e.shiftKey){a.x=Math.round(a.x/5)*5;a.y=Math.round(a.y/5)*5}return a}
 canvas.onpointermove=e=>mouse=pointer(e)
 canvas.onpointerleave=()=>mouse=undefined
-canvas.onclick=e=>{if(inspect)return;const p=pointer(e)
+canvas.onclick=e=>{if(inspect||g.status)return;const p=pointer(e)
 if(choice>=0){if(g.place(p,choice))close();return}
 let t=g.towers.find(t=>dist(t,p)<2.7);if(t)select(t);else close()}
 window.onkeydown=e=>{if(e.key==='Escape')inspect?toggle():close();if(e.key==='i')toggle();if(!inspect&&e.key===' '&&e.target===document.body){e.preventDefault();if(g.paused)g.play();else g.paused=true}}
 function label(id:string,v:string|number){if(el(id).textContent!==String(v))el(id).textContent=String(v)}
 function hud(){
+if(g.status&&!el("again")){close();panel.hidden=false;panel.innerHTML="<h2>"+g.status+"</h2>Wave "+g.wave+" • "+g.towers.reduce((n,t)=>n+t.kills,0)+" recycled"+btn("again","Play again","Play again");el("again").onclick=restart}
 label('hp',g.lives);label('grams',g.cash);label('wave','▰ '+g.wave+' / 40');label('speed',g.speed+'×');el('auto').classList.toggle('on',g.auto)
-label('note',choice>=0?(mouse&&g.reason(mouse,choice)||'Click to print • Shift snaps • Esc cancels'):g.paused?'▶ Start wave   •   I to inspect':'')
+label('note',choice>=0?(mouse&&g.reason(mouse,choice)||'Click to print • Shift snaps • Esc cancels'):g.paused?(g.running?"Paused":"Next   "+g.preview()):g.enemies.some(e=>e.warning)?"⚠ Boss releasing reinforcements":"")
 if(pick)label('sell',pick.left?'Cancel print +'+pick.price+' g':'Sell • '+Math.floor(pick.spent*.7)+' g');if(pick)label('stats',Math.round(pick.damage)+' DMG • '+pick.kills+' recycled • '+Math.floor(pick.xp)+' XP')
 }
 Object.assign(window,{state:()=>g})
