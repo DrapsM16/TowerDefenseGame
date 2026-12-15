@@ -1,3 +1,5 @@
+import { reading, description, research } from "./research";
+import { tutorials } from "./line";
 import { badge } from "./badges";
 import { music, sound, prefs } from "./audio";
 import { save, load, encode, decode, slot, warning } from "./save";
@@ -31,6 +33,9 @@ async function restart() {
 		const fresh = new Game();
 		fresh.playerXP = g.playerXP;
 		fresh.xp = g.xp;
+		fresh.plans = g.plans;
+		fresh.lifetime = g.lifetime;
+		fresh.configure(g.target);
 		g = fresh;
 		await save(g);
 	}
@@ -62,9 +67,11 @@ function icon(i: number) {
 }
 el("hud").innerHTML =
 	'<header><div class="pill"><span style="color:#ff546e">♥</span> <b id="hp"></b></div><div class="pill">🧵 <b id="grams"></b> g</div><div class="grow"></div><div class="pill" id="wave"></div>' +
+	btn("book", "Blueprints • B", "Blueprints") +
+	'<select id="difficulty" aria-label="Difficulty"><option value="40">Easy 40</option><option value="60">Medium 60</option><option value="80">Hard 80</option><option value="100">Final 100</option></select>' +
 	btn("eye", "Inspect • I", "◉") +
 	btn("settings", "Settings", "⚙") +
-	"</header><aside>" +
+	'</header><div id="boss" hidden></div><aside>' +
 	names
 		.map(
 			(n, k) =>
@@ -91,7 +98,20 @@ el("hud").innerHTML =
 	btn("speed", "Fast forward", "1×") +
 	'</div></aside><article id="panel" hidden></article><footer><div id="abilities"></div><span id="note"></span></footer>';
 const panel = el("panel");
+const difficulty = el("difficulty") as HTMLSelectElement;
+difficulty.value = String(g.target);
+difficulty.onchange = () => g.configure(Number(difficulty.value));
+function book(p = 0) {
+	research(g, pick, () => void save(g), p);
+}
+el("book").onclick = () => book();
+let resume = false;
 function close() {
+	if (resume && !g.status && !inspect) g.paused = false;
+	resume = false;
+	panel.classList.remove("left");
+	panel.replaceChildren();
+
 	choice = -1;
 	pick = undefined;
 	panel.hidden = true;
@@ -103,6 +123,11 @@ function close() {
 function select(t: Tower) {
 	close();
 	pick = t;
+	panel.classList.toggle("left", t.x > 60);
+	if (prefs.autoPause && !g.paused) {
+		resume = true;
+		g.paused = true;
+	}
 	panel.hidden = false;
 	panel.innerHTML =
 		'<div class="row"><h2 class="grow">' +
@@ -115,11 +140,17 @@ function select(t: Tower) {
 			.map((s, i) => `<option ${t.mode === i ? "selected" : ""}>${s}</option>`)
 			.join("") +
 		'</select><div id="paths"></div>' +
+		btn("expand", "All tiers", "Blueprints • B") +
 		btn("sell", "Sell tower", `Sell • ${Math.floor(t.spent * 0.7)} g`);
+	el("expand").onclick = () => book();
 	el("paths").innerHTML = [0, 1, 2]
 		.map((i) => btn(`tier${i}`, `Upgrade path ${i + 1}`, ""))
 		.join("");
-	for (let i = 0; i < 3; i++) el(`tier${i}`).onclick = () => g.upgrade(t, i);
+	for (let i = 0; i < 3; i++)
+		el(`tier${i}`).onclick = () => {
+			if (g.lock(t, i).includes("research")) book(i);
+			else g.upgrade(t, i);
+		};
 	el("target").onchange = (e) =>
 		(t.mode = (e.target as HTMLSelectElement).selectedIndex);
 	el("sell").onclick = () => {
@@ -150,8 +181,8 @@ function toggle() {
 el("eye").onclick = toggle;
 el("settings").onclick = () => {
 	if (g.status) return;
-	g.paused = true;
 	close();
+	g.paused = true;
 	panel.hidden = false;
 	panel.innerHTML =
 		"<h2>Workshop • Guest " +
@@ -179,6 +210,8 @@ el("settings").onclick = () => {
 			(k) =>
 				"<label>" +
 				{
+					autoPause: "Pause on selection",
+					destruction: "Shell sounds",
 					motion: "Reduced motion",
 					low: "Low graphics",
 					ui: "UI",
@@ -259,6 +292,9 @@ function checkpoint() {
 		g.auto,
 		g.speed,
 		g.id,
+		g.target,
+		g.plans,
+		g.freeplay,
 		g.towers.map((t) => t.mode),
 	].join();
 	if (
@@ -324,6 +360,12 @@ canvas.onclick = (e) => {
 	else close();
 };
 window.onkeydown = (e) => {
+	if (reading()) return;
+	if (!inspect && !g.status && !e.repeat) {
+		if (e.key.toLowerCase() === "b") book();
+		if (pick && ["1", "2", "3"].includes(e.key))
+			el(`tier${Number(e.key) - 1}`).click();
+	}
 	if (g.status) return;
 	if (e.key === "Escape") inspect ? toggle() : close();
 	if (e.key === "i") toggle();
@@ -367,7 +409,8 @@ function upgrades(t: Tower) {
 			b.innerHTML = s;
 			b.dataset.last = s;
 		}
-		b.disabled = !!msg;
+		b.title = description(t, i, Math.min(5, n + 1));
+		b.disabled = !!msg && !msg.includes("research");
 	}
 }
 function abilities() {
@@ -395,7 +438,7 @@ function sandbox() {
 	g.auto = false;
 	panel.hidden = false;
 	panel.innerHTML =
-		'Sandbox • progress disabled<input type="number" min="1" max="40" id="num" value="1">' +
+		'Sandbox • progress disabled<input type="number" min="1" max="100" id="num" value="1">' +
 		btn("jump", "Start wave", "Jump to wave") +
 		'<select id="foe">' +
 		kinds.map((k) => `<option>${k}</option>`).join("") +
@@ -410,7 +453,7 @@ function sandbox() {
 		g.running = false;
 		g.wave =
 			Math.min(
-				40,
+				100,
 				Math.max(
 					1,
 					Math.floor(Number((el("num") as HTMLInputElement).value) || 1),
@@ -441,12 +484,41 @@ function hud() {
 			" • " +
 			g.towers.reduce((n, t) => n + t.kills, 0) +
 			" recycled" +
+			(g.status === "Shipment secured"
+				? btn("continue", "Continue freeplay", "Continue freeplay")
+				: "") +
 			btn("again", "Play again", "Play again");
 		el("again").onclick = restart;
+		if (el("continue"))
+			el("continue").onclick = () => {
+				g.continue();
+				close();
+				el("abilities").hidden = false;
+			};
 	}
 	label("hp", g.sandbox ? "LAB" : g.lives);
 	label("grams", g.cash);
-	label("wave", `▰ ${g.wave} / 40`);
+	label("wave", `▰ ${g.wave} / ${g.freeplay ? "∞" : g.target}`);
+	difficulty.hidden = !!(g.wave || g.towers.length || g.sandbox);
+	const boss = g.enemies.find((e) => e.k >= 10),
+		banner = el("boss");
+	banner.hidden = !boss;
+	if (boss) {
+		const hp = Math.ceil((boss.hp / boss.max) * 100),
+			info =
+				kinds[boss.k] +
+				" · " +
+				hp +
+				"% · " +
+				Math.ceil(boss.armor) +
+				" armour · " +
+				(boss.warning ? "⚠ " : "") +
+				["Swarm", "Replate", "Cloak", "High-infill swarm"][boss.k - 10];
+		if (banner.dataset.last !== info) {
+			banner.dataset.last = info;
+			banner.innerHTML = `${info}<div style="--hp:${hp}%"></div>`;
+		}
+	}
 	label("speed", `${g.speed}×`);
 	el("auto").classList.toggle("on", g.auto);
 	label(
@@ -461,7 +533,7 @@ function hud() {
 					: g.paused
 						? g.running
 							? "Paused"
-							: `Next   ${g.preview()}`
+							: `Next   ${g.preview()}   ${tutorials[g.wave + 1] ?? ""}`
 						: g.enemies.some((e) => e.warning)
 							? "⚠ Boss releasing reinforcements"
 							: "",
@@ -482,22 +554,22 @@ function quality() {
 	resize();
 }
 quality();
-let priorEnemies = new Map<number, number>(),
-	jobs = 0,
-	wave = 0;
+let jobs = 0,
+	heard = -1;
 function audio() {
 	music(g);
 	const now = g.towers.filter((t) => t.left).length;
 	if (jobs > now) sound("done");
 	jobs = now;
-	if (g.wave !== wave && g.wave % 20 === 0) sound("boss");
-	wave = g.wave;
-	for (const e of g.enemies) priorEnemies.delete(e.id);
-	for (const k of priorEnemies.values()) {
-		sound(k === 4 || k >= 7 ? "robot" : "plastic");
-		break;
+	if (heard !== g.tick) {
+		const played = new Set<string>();
+		for (const e of g.events)
+			if (g.tick - 11 + e.life > heard && !played.has(e.kind)) {
+				sound(e.kind, e.k);
+				played.add(e.kind);
+			}
+		heard = g.tick;
 	}
-	priorEnemies = new Map(g.enemies.map((e) => [e.id, e.k]));
 }
 const cosmetic = new Map<number, number>();
 Object.assign(window, { state: () => g });

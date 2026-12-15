@@ -1,96 +1,109 @@
 import { prefs } from "./audio";
 import { type art, ink, white, metal, gold } from "./art";
 import type { Game } from "./sim";
-import type { Enemy } from "./combat";
-export function foes(w: ReturnType<typeof art>) {
-	const { group, box, disk } = w;
-	const paints = [
-		"ff48a0",
-		"ff6341",
-		"ffa52a",
-		"42dfad",
-		"58b6ff",
-		"45415f",
-		"a6fff8",
-		"cf82fb",
-		"ff4835",
-		"ffb219",
-	];
-	function make(e: Enemy) {
-		const k = e.k,
-			c = paints[k],
-			p = group(),
-			b = group();
-		b.parent = p;
-		disk("193041.35", 0.18, 0.25, 0.4, 1.22, 0.04, p);
-		if (k === 1) {
-			for (let i = 0; i < 5; i++)
-				disk(
-					c,
-					Math.cos(i * 1.25) * 0.75,
-					Math.sin(i * 1.25) * 0.7,
-					1,
-					0.64,
-					0.85,
-					b,
-					8,
-				);
-		} else if (k === 2) {
-			box(c, 0, 0, 0.9, 2.9, 1.6, 0.9, b);
-			box(white, 0.4, 0, 1.6, 1.25, 1.5, 0.7, b);
-			disk(ink, 0.6, 0, 2.1, 0.3, 0.5, b);
-		} else {
-			box(ink, 0, 0, 0.97, 2.15, 2.15, 1.2, b);
-			box(c, 0, 0, 1.32, 2.07, 2.07, 1.32, b);
-		}
-		if (k === 4 || k >= 7) {
-			for (const s of [-1, 1]) disk(ink, 1.25 * s, 0, 1.5, 0.5, 0.7, b);
-			box(metal, 0, -1, 1.55, 2.4, 0.55, 1, b);
-		}
-		if (k === 7) {
-			b.position.y = 2;
-			for (const s of [-1, 1])
-				box(white, s * 1.3, 0, 2.25, 1.65, 0.22, 0.12, b);
-		}
-		if (k === 9)
-			for (const s of [-1, 1]) box(gold, -1.6, s * 0.76, 1, 2, 0.3, 0.3, b);
-		if (k === 4) {
-			box(white, 0, -0.67, 2, 0.75, 0.24, 0.2, b);
-			box(white, 0, -0.67, 2, 0.24, 0.75, 0.2, b);
-		}
-		if (k >= 8) p.scaling.setAll(2);
-		for (const i of [-1, 1]) {
-			disk(white, i * 0.5, 0.22, 2.11, 0.41, 0.15, b, 10);
-			disk(ink, i * 0.43, 0.31, 2.24, 0.24, 0.14, b, 8);
-		}
-		const bar = box("87ef66", 0, -1.32, 2.45, 2.4, 0.24, 0.12, b);
-		const shell = box(gold, 0, 0.95, 1.85, 2.1, 0.18, 0.25, b);
-		return { p, b, bar, shell };
+import { hidden, type Enemy } from "./combat";
+import { paints } from "./line";
+import { at } from "./map";
+function boat(w: ReturnType<typeof art>, e: Enemy) {
+	const { group, box, disk } = w,
+		p = group(),
+		b = group(),
+		k = e.k,
+		ghost = hidden(e),
+		boss = k >= 10;
+	b.parent = p;
+	const color = (s: string) => (ghost ? `${s}.32` : s),
+		c = color(paints[k]);
+	const size = boss ? 1.8 + (k - 10) * 0.35 : 0.79 + k * 0.055;
+	b.scaling.setAll(size);
+	disk("162444.32", 0, 0, 0.37, 1.32, 0.03, b);
+	box(c, -0.22, 0, 0.96, 2.57, 1.66, 0.98, b);
+	for (const i of [-1, 1]) {
+		box(c, 1.12, i * 0.37, 1.05, 1.45, 0.45, 1, b).rotation.y = -i * 0.58;
+		box(
+			color(k === 8 ? "27f0e3" : white),
+			-0.22,
+			i * 0.84,
+			1.18,
+			2.62,
+			0.07,
+			0.17,
+			b,
+		);
+		box(color(ink), -0.32, i * 0.51, 1.94, 0.84, 0.12, 0.68, b);
+		box(c, -0.84, i * 0.49, 1.94, 0.21, 0.2, 1, b);
+		disk(white, 0.55, i * 0.36, 1.49, 0.23, 0.12, b);
+		disk(ink, 0.61, i * 0.36, 1.57, 0.115, 0.05, b);
 	}
-	const list = new Map<number, ReturnType<typeof make>>();
-	const rays: ReturnType<typeof box>[] = [];
+	box(c, 0.14, 0, 1.93, 0.2, 1.1, 1, b);
+	box(k === 8 ? gold : c, -0.36, 0, 2.44, 1.48, 1.38, 0.25, b);
+	disk(color(ink), -0.5, 0, 2.81, 0.27, 0.59, b);
+	disk(c, -0.5, 0, 3.09, 0.32, 0.14, b);
+	if (k === 8)
+		for (let i = 0; i < 5; i++)
+			box(paints[i], -0.94 + i * 0.28, 0, 2.58, 0.27, 1.36, 0.06, b);
+	if ([5, 6, 7, 8, 9].includes(k))
+		for (const i of [-1, 1])
+			box(gold, 0.9, i * 0.21, 1.66, 0.6, 0.12, 0.1, b).rotation.y = i * 0.65;
+	if (boss)
+		for (const i of [-1, 1]) {
+			box(ink, -0.2, i * 1.01, 1, 2.6, 0.5, 0.75, b);
+			for (let j = 0; j <= k - 10; j++)
+				disk(gold, 0.7 - j * 0.62, i * 1.05, 1.55, 0.21, 0.55, b);
+		}
+	const tiles = Array.from({ length: boss ? 3 : 0 }, (_, i) =>
+		box(gold, -0.85 + i * 0.5, -0.58, 2.62, 0.36, 0.17, 0.21, b),
+	);
+	const plates = Array.from({ length: e.full ? 5 : 0 }, (_, i) =>
+		box(metal, -1.22 + i * 0.51, 0, 1.05, 0.44, 1.92, 1.04, b),
+	);
+	if (e.heal) disk("50ef8c", -0.5, 0, 2.88, 0.34, 0.29, b);
+	const nozzle = disk(gold, 0, 0, 3.74, 0.21, 0.67, b);
+	const aura = disk("35eeff.5", 0, 0, 0.43, 1.72, 0.06, b);
+	const bar = box("85ed59", 0, 0, 3.45, 2.5, 0.13, 0.14, p);
+	return {
+		p,
+		key: [e.k, ghost, e.full, e.heal].join(),
+		update(e: Enemy) {
+			p.position.set(e.x, 0, -e.y);
+			const a = at(e.d - 0.5),
+				z = at(e.d + 0.5);
+			b.rotation.y = Math.atan2(z.y - a.y, z.x - a.x);
+			tiles.forEach((m, i) => {
+				m.setEnabled(i >= e.phase);
+			});
+			plates.forEach((m, i) => {
+				m.setEnabled(i < (5 * e.armor) / e.full);
+				m.material = w.mat(e.heat ? "ff6838" : e.corrosion ? "c8fc47" : metal);
+			});
+			nozzle.setEnabled(e.heal && e.repair >= 75);
+			aura.setEnabled(!!(e.scan || e.identified || e.warning || e.freeze));
+			aura.material = w.mat(e.warning ? "ff3526.8" : "35eeff.5");
+			bar.setEnabled(e.hp < e.max || boss);
+			bar.position.y = size * 3.55;
+			bar.scaling.x = Math.max(0.01, e.hp / e.max) * size;
+		},
+	};
+}
+export function foes(w: ReturnType<typeof art>) {
+	const { box } = w,
+		list = new Map<number, ReturnType<typeof boat>>(),
+		rays: ReturnType<typeof box>[] = [];
 	return (g: Game) => {
-		const ids = new Set(g.enemies.map((e) => e.id));
+		const live = new Set(g.enemies.map((e) => e.id));
 		for (const [id, u] of list)
-			if (!ids.has(id)) {
+			if (!live.has(id)) {
 				u.p.dispose();
 				list.delete(id);
 			}
 		for (const e of g.enemies) {
 			let u = list.get(e.id);
-			if (!u) {
-				u = make(e);
+			if (!u || u.key !== [e.k, hidden(e), e.full, e.heal].join()) {
+				u?.p.dispose();
+				u = boat(w, e);
 				list.set(e.id, u);
 			}
-			u.p.position.set(e.x, 0, -e.y);
-			u.b.rotation.y = prefs.motion ? 0 : Math.sin(g.tick * 0.16 + e.id) * 0.1;
-			u.bar.scaling.x = e.hp / e.max;
-			u.bar.setEnabled(e.hp < e.max || e.k >= 8);
-			u.bar.material = w.mat(
-				e.warning ? "ff3322" : e.slow ? "4efafa" : "87ef66",
-			);
-			u.b.scaling.y = e.k < 4 ? 0.55 + 0.15 * Math.ceil((e.hp / e.max) * 3) : 1;
-			u.shell.setEnabled(!!e.armor || e.mark > 0 || e.warning > 0);
+			u.update(e);
 		}
 		let i = 0;
 		function stroke(
@@ -110,6 +123,26 @@ export function foes(w: ReturnType<typeof art>) {
 			m.rotation.y = angle;
 			m.material = w.mat(color);
 		}
+		if (!prefs.motion)
+			for (const e of g.events) {
+				const r = (12 - e.life) * 0.22;
+				for (let j = 0; j < 4; j++) {
+					const a = j * 1.57 + r;
+					stroke(
+						e.x + r * Math.cos(a),
+						e.y + r * Math.sin(a),
+						2,
+						0.75,
+						0.35,
+						a,
+						e.kind === "metal"
+							? metal
+							: e.kind === "scan"
+								? "22ffff"
+								: paints[e.k],
+					);
+				}
+			}
 		for (const f of g.fx) {
 			const [a, b, c] = f.tiers ?? [0, 0, 0];
 			const dx = f.b.x - f.a.x,

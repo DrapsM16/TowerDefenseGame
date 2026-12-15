@@ -164,7 +164,7 @@ export function models(w: ReturnType<typeof art>) {
 				part.rotation.copyFrom(m.rotation);
 				m.dispose();
 			}
-		return { p, head, key: t.tiers.join() };
+		return { p, head, key: [t.k, ...t.tiers].join() };
 	}
 	const units = new Map<number, ReturnType<typeof make>>();
 	const gx = box("f7ffac.6", 0, 0, 0.55, 0.065, 74, 0.05),
@@ -228,7 +228,7 @@ export function models(w: ReturnType<typeof art>) {
 			}
 		for (const t of ts) {
 			let u = units.get(t.id);
-			if (u && u.key !== t.tiers.join()) {
+			if (u && u.key !== [t.k, ...t.tiers].join()) {
 				u.p.dispose();
 				u = undefined;
 			}

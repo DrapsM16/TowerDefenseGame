@@ -1,12 +1,74 @@
 import { allowed, unlock } from "./paths";
 import { dist } from "./map";
 import { range } from "./towers";
-import waves from "./waves.json";
+import { groups } from "./line";
+import type { Event } from "./combat";
 import { kinds } from "./combat";
 import { combat, enemy, type Enemy, type Fx } from "./combat";
 import { fits, type Point } from "./map";
 import { tower, type Tower, cost } from "./towers";
 export class Game {
+	configure(target: number) {
+		if (this.wave || this.towers.length || ![40, 60, 80, 100].includes(target))
+			return;
+		this.target = target;
+		const i = target / 20 - 2;
+		this.lives = [200, 150, 100, 1][i];
+		this.cash = [750, 650, 600, 550][i];
+	}
+	target = 40;
+	freeplay = false;
+	fraction = 0;
+	plans = Array.from({ length: 4 }, () => [0, 0, 0]);
+	work = [0, 0, 0, 0];
+	investment = [0, 0, 0, 0];
+	lastXP = [0, 0, 0, 0];
+	lifetime = [0, 0, 0, 0];
+	events: Event[] = [];
+	pay(n: number) {
+		this.fraction +=
+			n * (this.freeplay ? 0.5 / (1 + Math.max(0, this.wave - 100) / 100) : 1);
+		const m = Math.floor(this.fraction);
+		this.cash += m;
+		this.fraction -= m;
+	}
+	research(k: number, p: number) {
+		if (this.sandbox || !this.plans[k]) return false;
+		const price = unlock[this.plans[k][p]];
+		if (!price || this.xp[k] < price) return false;
+		this.xp[k] -= price;
+		this.plans[k][p]++;
+		return true;
+	}
+	reward() {
+		if (this.sandbox) return;
+		const total = (v: number[]) => v.reduce((a, b) => a + b, 0),
+			inv = total(this.investment),
+			output = total(this.work);
+		const pool = Math.round(
+			(100 + this.wave * 25) *
+				([1, 1.25, 1.5, 2][this.target / 20 - 2] ?? 1) *
+				(this.freeplay ? 0.25 : 1),
+		);
+		this.lastXP = this.xp.map((_, i) => {
+			const share = inv ? this.investment[i] / inv : 0;
+			return (
+				pool * (0.6 * share + 0.4 * (output ? this.work[i] / output : share))
+			);
+		});
+		for (let i = 0; i < 4; i++) {
+			this.xp[i] += this.lastXP[i];
+			this.lifetime[i] += this.lastXP[i];
+		}
+		this.playerXP += Math.round(pool / 5);
+	}
+	continue() {
+		if (this.status !== "Shipment secured") return;
+		this.status = "";
+		this.freeplay = true;
+		this.paused = true;
+	}
+
 	discount(p: Point) {
 		return this.towers.some(
 			(t) => t.k === 3 && t.tiers[2] === 5 && dist(t, p) <= range(t),
@@ -18,18 +80,28 @@ export class Game {
 		return Math.round(cost[k] * this.discount(p));
 	}
 	price(t: Tower, p: number) {
-		return Math.round([75, 150, 280, 510, 950][t.tiers[p]] * this.discount(t));
+		return Math.round(
+			[75, 180, 500, 1450, 4000][t.tiers[p]] * this.discount(t),
+		);
 	}
 	lock(t: Tower, p: number) {
 		return t.left
 			? "Printing"
 			: !allowed(t, p)
 				? "Locked path"
-				: !this.sandbox && this.xp[t.k] < unlock[t.tiers[p]]
-					? `${unlock[t.tiers[p]]} XP required`
-					: this.price(t, p) > this.cash
-						? "Need filament"
-						: "";
+				: t.tiers[p] === 4 &&
+						this.towers.some(
+							(q) =>
+								q !== t &&
+								q.k === t.k &&
+								(q.tiers[p] === 5 || (q.tiers[p] === 4 && q.path === p)),
+						)
+					? "Already deployed"
+					: !this.sandbox && this.plans[t.k][p] <= t.tiers[p]
+						? `${unlock[t.tiers[p]]} XP • research`
+						: this.price(t, p) > this.cash
+							? "Need filament"
+							: "";
 	}
 	upgrade(t: Tower, p: number) {
 		if (!this.lock(t, p)) return this.queue(t, p, this.price(t, p));
@@ -42,24 +114,23 @@ export class Game {
 	delay = 0;
 	cleared = 0;
 	preview() {
-		return (
-			waves[this.wave]
-				?.split(" ")
-				.map((s) => {
-					const [i, n] = s.split(":").map(Number);
-					return `${n} ${kinds[i]}`;
-				})
-				.join(" · ") ?? ""
-		);
+		return groups(this.wave + 1, this.seed)
+			.map(
+				(q) =>
+					`${q.count} ${kinds[q.k]}${q.mods ? ` [${Array.from(q.mods, (m) => (({ C: "Clear", R: "Repair", L: "Light", M: "Medium", H: "Heavy", I: "Industrial" }) as Record<string, string>)[m]).join("+")}]` : ""}`,
+			)
+			.join(" · ");
 	}
 	play() {
 		if (this.status) return;
 		if (!this.running) {
+			this.events = [];
 			this.wave++;
-			this.pending = waves[this.wave - 1].split(" ").flatMap((s) => {
-				const [i, n] = s.split(":").map(Number);
-				return Array(n).fill(i);
-			});
+			this.work.fill(0);
+			this.investment.fill(0);
+			this.pending = groups(this.wave, this.seed).flatMap((q) =>
+				Array(q.count).fill(q.code),
+			);
 			this.delay = 0;
 		}
 		this.running = true;
@@ -69,8 +140,10 @@ export class Game {
 		if (!this.running) return;
 		if (this.pending.length && this.delay-- <= 0) {
 			this.spawn(this.pending.shift() ?? 0);
-			this.delay = Math.max(8, 24 - Math.floor(this.wave * 0.45));
+			this.delay = Math.max(3, Math.ceil(24 / (1 + this.wave * 0.022)));
 		}
+		for (const t of this.towers)
+			if (!t.left || t.path >= 0) this.investment[t.k] += t.spent;
 		combat(this);
 		if (this.lives <= 0) {
 			this.status = "Line breached";
@@ -78,15 +151,16 @@ export class Game {
 			return;
 		}
 		if (this.enemies.length || this.pending.length) return;
-		this.playerXP += this.wave * 5 + 20;
+		this.reward();
 		this.fx = [];
 		this.trails = [];
 		this.cleared = this.wave;
 		this.running = false;
-		this.cash += 65 + this.wave * 2;
+		this.pay(75 + Math.min(100, this.wave) * 3);
 		this.paused = true;
 		for (const t of this.towers) if (t.left) this.finish(t);
-		if (this.wave === 40) this.status = "Shipment secured";
+		if (!this.freeplay && this.wave === this.target)
+			this.status = "Shipment secured";
 		else if (this.auto) this.play();
 	}
 	xp = [0, 0, 0, 0];
@@ -96,6 +170,8 @@ export class Game {
 	spawn(k: number, d = 0) {
 		const e = enemy(k, ++this.id, this.wave, d);
 		this.enemies.push(e);
+		if (e.k >= 10)
+			this.events.push({ x: e.x, y: e.y, k: e.k, life: 11, kind: "boss" });
 		return e;
 	}
 	queue(t: Tower, path: number, price: number) {

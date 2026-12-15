@@ -23,7 +23,7 @@ export const paths = [
 			"Armour breaker",
 			"Hydraulic ram",
 			"Demolition Engine",
-			"Armoured kills burst into shrapnel",
+			"Broken plates burst into shrapnel",
 		],
 	],
 	[
@@ -41,7 +41,7 @@ export const paths = [
 			"Rapid pulse",
 			"Pulse train",
 			"Prism Array",
-			"Split into four beams",
+			"Split into four extra beams",
 		],
 		[
 			"Preheat",
@@ -81,17 +81,17 @@ export const paths = [
 	[
 		[
 			"Recovery",
-			"Scanner",
+			"Rewinder",
 			"Reclaim",
 			"Refinery",
 			"Closed Loop",
 			"Recover 3 g per nearby kill",
 		],
 		[
-			"Tune",
-			"Balance",
-			"Optimize",
-			"Automate",
+			"Inspection Module",
+			"Shared scanner",
+			"Machine vision",
+			"Permanent ID",
 			"Material Lab",
 			"Active • double nearby damage for 8s",
 		],
@@ -105,7 +105,7 @@ export const paths = [
 		],
 	],
 ];
-export const unlock = [0, 25, 100, 260, 550];
+export const unlock = [100, 350, 1250, 4500, 15000];
 export function allowed(t: Tower, p: number) {
 	return (
 		p >= 0 &&
@@ -117,6 +117,17 @@ export function allowed(t: Tower, p: number) {
 }
 export function details(t: Tower, p: number) {
 	const n = t.tiers[p];
+	if (n === 1 && p === 0 && t.k !== 3) return "Detect clear PETG in range";
+	if (t.k === 3 && p === 1 && n < 4)
+		return [
+			"Shared scanning • 3s memory",
+			"Faster cycles and +12% team damage",
+			"Faster cycles and +18% team damage",
+			"Permanently identify clear hulls",
+		][n];
+	if (p === 2 && n === 2 && t.k === 0) return "Triple damage to plating";
+	if (p === 2 && n === 1 && t.k === 2)
+		return "Corrode plates and delay reprinting";
 	return n >= 4
 		? paths[t.k][p][5]
 		: t.k === 3

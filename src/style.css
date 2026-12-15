@@ -220,3 +220,95 @@ article input {
 	white-space: nowrap;
 	font-size: 0.78em;
 }
+#panel.left {
+	left: 1vw;
+	right: auto;
+}
+#blueprints {
+	background: #122844;
+	color: white;
+	border: 3px solid #466589;
+	border-radius: 16px;
+	width: min(1150px, 96vw);
+	font-size: clamp(12px, 1.2vw, 17px);
+}
+#blueprints::backdrop {
+	background: #041323bc;
+}
+#blueprints nav {
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+#return {
+	margin-left: auto;
+}
+#blueprints section {
+	display: grid;
+	grid-template-columns: 3fr 2fr;
+	gap: 1em;
+}
+#grid {
+	display: grid;
+	grid-template-columns: repeat(5, 1fr);
+	gap: 5px;
+}
+#blueprints #grid button {
+	padding: 4px;
+	font-size: 0.82em;
+	overflow-wrap: anywhere;
+}
+#grid svg {
+	display: block;
+	margin: 0 auto;
+	width: clamp(28px, 4vw, 58px);
+}
+#blueprints #grid button small {
+	display: block;
+	color: #ffdb7d;
+}
+#grid .owned {
+	background: #12605d;
+}
+#grid .chosen {
+	border-color: #ffbc45;
+}
+#stage canvas {
+	height: auto;
+	aspect-ratio: 24 / 13;
+	display: block;
+	width: 100%;
+	border-radius: 12px;
+}
+#learn:enabled {
+	background: #087455;
+}
+#boss {
+	position: absolute;
+	top: 10vh;
+	left: 30%;
+	width: 36%;
+	text-align: center;
+	background: #192740;
+	border-radius: 7px;
+	padding: 5px;
+}
+#boss div {
+	height: 8px;
+	background:
+		repeating-linear-gradient(
+			90deg,
+			transparent 0 calc(25% - 3px),
+			#192740 calc(25% - 3px) 25%
+		),
+		linear-gradient(to right, #ff6844 var(--hp), #090f21 var(--hp));
+}
+@media (max-width: 740px) {
+	#blueprints section {
+		grid-template-columns: 1fr;
+	}
+	header {
+		font-size: 10px;
+		flex-wrap: wrap;
+	}
+}

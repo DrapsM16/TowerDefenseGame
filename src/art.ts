@@ -14,7 +14,7 @@ export const ink = "203249",
 	white = "f1f7ed",
 	gold = "ffb529",
 	colors = ["ff711c", "15baff", "83d731", "b564fa"];
-export function art(scene: Scene) {
+export function art(scene: Scene, miniature = false) {
 	const engine = scene.getEngine(),
 		canvas = engine.getRenderingCanvas() as HTMLCanvasElement;
 	const mats = new Map<string, StandardMaterial>();
@@ -171,6 +171,19 @@ export function art(scene: Scene) {
 		return { x: p.x, y: -p.z };
 	}
 	scene.clearColor.set(0.09, 0.16, 0.22, 1);
+	if (miniature)
+		return {
+			cam,
+			box,
+			disk,
+			group,
+			move: (_t: number) => {},
+			inspection,
+			point,
+			resize,
+			mat,
+			part,
+		};
 	box(ink, 60, 37, -1, 126, 77, 1);
 	for (let i = 0; i < 12; i++)
 		for (let j = 0; j < 8; j++)

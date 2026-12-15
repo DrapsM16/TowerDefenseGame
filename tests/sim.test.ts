@@ -58,42 +58,107 @@ test("parallel prints, pause, upgrade cancellation and exact refund", () => {
 });
 import { length } from "../src/map";
 import { combat } from "../src/combat";
-test("leak, splits, healing, resistance and detection", () => {
-	let g = new Game();
-	g.spawn(0, length);
-	combat(g);
-	assert.equal(g.lives, 198);
-	const t = g.place({ x: 20, y: 23 }, 0)!;
-	g.spawn(2).hp = 1;
-	combat(g);
+
+import { hit, hidden } from "../src/combat";
+import { pack, groups } from "../src/line";
+import { tower } from "../src/towers";
+test("split carries excess damage only into first child", () => {
+	const g = new Game(),
+		t = tower({ x: 0, y: 0 }, 0, 1);
+	hit(g, t, g.spawn(5), 3);
+	assert.deepEqual(
+		g.enemies.map((e) => e.k),
+		[2, 4],
+	);
+});
+test("no repeated rewards or duplicate children for regrown shells", () => {
+	const g = new Game(),
+		t = tower({ x: 0, y: 0 }, 0, 1),
+		e = g.spawn(pack(5, "R"));
+	hit(g, t, e, 1);
+	const cash = g.cash,
+		work = g.work[0];
+	for (let i = 0; i < 120; i++) combat(g);
+	assert.equal(e.k, 5);
+	hit(g, t, e, 1);
+	assert.equal(g.cash, cash);
+	assert.equal(g.work[0], work);
 	assert.equal(g.enemies.length, 2);
-	g.enemies = [];
-	g.spawn(4);
-	let e = g.spawn(3);
-	e.hp -= 1;
-	t.cool = 0;
+});
+test("clear PETG scans expire unless permanently identified", () => {
+	const g = new Game(),
+		r = g.place({ x: 20, y: 24 }, 3)!,
+		e = g.spawn(pack(0, "C"));
+	assert.ok(hidden(e));
+	r.tiers[1] = 1;
 	combat(g);
-	assert.ok(e.hp > 14 && e.hp <= e.max);
-	g.enemies = [];
-	let h = g.spawn(6);
-	t.cool = 0;
+	assert.equal(e.scan, 90);
+	r.tiers[1] = 0;
+	for (let i = 0; i < 90; i++) combat(g);
+	assert.ok(hidden(e));
+	r.tiers[1] = 4;
 	combat(g);
-	assert.equal(h.hp, h.max);
-	g.place({ x: 15, y: 23 }, 1);
-	combat(g);
-	assert.equal(h.hidden, false);
-	assert.ok(h.hp < h.max);
+	assert.ok(e.identified);
+});
+test("plates absorb damage before shell", () => {
+	const g = new Game(),
+		t = tower({ x: 0, y: 0 }, 0, 1),
+		e = g.spawn(pack(3, "RL"));
+	hit(g, t, e, 2);
+	assert.equal(e.armor, 4);
+	assert.equal(e.k, 3);
+	hit(g, t, e, 10);
+	assert.equal(e.k, 1);
+});
+test("hybrid XP, permanent unlock, sandbox isolation", () => {
+	const g = new Game();
+	g.wave = 4;
+	g.investment = [1, 3, 0, 0];
+	g.work = [1, 0, 0, 0];
+	g.reward();
+	assert.deepEqual(g.xp.map(Math.round), [110, 90, 0, 0]);
+	assert.ok(g.research(0, 0));
+	assert.equal(decode(encode(g)).plans[0][0], 1);
+	g.sandbox = true;
+	const xp = g.xp.slice();
+	g.reward();
+	assert.deepEqual(g.xp, xp);
+});
+test("boss schedule, deterministic endless", () => {
+	for (const w of [40, 60, 80, 100])
+		assert.ok(groups(w, 1).some((e) => e.k === w / 20 + 8));
+	assert.deepEqual(groups(166, 123), groups(166, 123));
+});
+test("tier five reserved while printing", () => {
+	const g = new Game();
+	g.sandbox = true;
+	g.cash = 10000;
+	const a = g.place({ x: 44, y: 23 }, 0)!,
+		b = g.place({ x: 52, y: 23 }, 0)!;
+	a.tiers[0] = b.tiers[0] = 4;
+	g.play();
+	g.upgrade(a, 0);
+	assert.equal(g.lock(b, 0), "Already deployed");
+});
+test("legacy profile migration", () => {
+	const data = { xp: [0, 25, 100, 550], playerXP: 42 };
+	let h = 0;
+	for (const c of JSON.stringify(data))
+		h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+	const g = decode(JSON.stringify({ version: 1, data, hash: h >>> 0 }));
+	assert.equal(g.playerXP, 42);
+	assert.deepEqual(g.plans[3], [5, 5, 5]);
 });
 import waves from "../src/waves.json";
 test("authored waves, defeat, victory after last spawn", () => {
-	assert.equal(waves.length, 40);
-	for (let i = 0; i < 40; i++) {
+	assert.equal(waves.length, 100);
+	for (let i = 0; i < 100; i++) {
 		const g = new Game();
 		g.wave = i;
 		assert.ok(!g.preview().includes("undefined"));
 		g.play();
 		assert.ok(g.pending.length > 0);
-		assert.ok(g.pending.every((k) => k >= 0 && k < 10));
+		assert.ok(g.pending.every((k) => k >= 0 && k % 100 < 14));
 	}
 	let g = new Game();
 	g.play();
@@ -149,27 +214,48 @@ test("replay and damaged backup", () => {
 	g.sandbox = true;
 	assert.throws(() => decode(encode(g)));
 });
-test("40 waves on a fresh profile with normal placement and XP gates", () => {
+test("100 rounds on a fresh profile, then optional freeplay", () => {
 	const g = new Game();
-	for (const [x, k] of [
-		[44, 0],
-		[57, 1],
-		[68, 2],
+	g.configure(100);
+	for (const [k, x] of [
+		[0, 44],
+		[1, 57],
+		[2, 68],
 	])
 		g.place({ x, y: 23 }, k);
-	for (let w = 1; w <= 40; w++) {
-		for (const t of g.towers)
-			for (const i of [0, 0, 2, 2, 0, 0, 0])
-				if (i !== 2 || t.tiers[2] < 2) g.upgrade(t, i);
+	for (let i = 1; i <= 100; i++) {
+		if (i === 3) g.place({ x: 68, y: 23 }, 2);
+		if (i >= 4 && !g.towers.some((t) => t.k === 3))
+			g.place({ x: 53, y: 35 }, 3);
+		for (const [idx, t] of g.towers.entries()) {
+			let side = idx >= 4 ? 2 : 0;
+			let alt = idx >= 4 ? 0 : 2;
+			for (let j of [side, side, alt, alt, side, side, side]) {
+				if (j === alt && t.tiers[alt] >= 2) continue;
+				if (g.plans[t.k][j] === t.tiers[j]) g.research(t.k, j);
+				g.upgrade(t, j);
+			}
+		}
+		if (i > 30 && g.cash > 1500 && g.towers.length < 68) {
+			for (let y of [35, 47, 59, 23]) {
+				let ok = false;
+				for (let x = 23; x < 109; x += 6)
+					if (g.place({ x, y }, 1)) {
+						ok = true;
+						break;
+					}
+				if (ok) break;
+			}
+		}
 		g.play();
-		let count = 0;
-		while (!g.paused && count++ < 6000) g.step();
-		assert.equal(g.cleared, w);
+		let n = 0;
+		while (!g.paused && n++ < 6000) g.step();
+		assert.equal(g.cleared, i);
 	}
 	assert.equal(g.status, "Shipment secured");
-	const pay = g.cash;
+	g.continue();
 	g.play();
-	assert.equal(g.cash, pay);
+	assert.equal(g.wave, 101);
 });
 test("boss warning spawns reinforcements and the Recycler grants one discount", () => {
 	const g = new Game();
@@ -180,10 +266,10 @@ test("boss warning spawns reinforcements and the Recycler grants one discount", 
 	const b = g.place({ x: 30, y: 23 }, 0)!;
 	assert.equal(b.spent, 120);
 	assert.equal(g.price(b, 0), 60);
-	const e = g.spawn(8);
+	const e = g.spawn(10);
 	e.hp = e.max * 0.62;
-	combat(g);
-	assert.equal(e.warning, 48);
+	hit(g, b, e, 1);
+	assert.equal(e.warning, 36);
 	for (let i = 0; i < 48; i++) combat(g);
 	assert.equal(e.phase, 1);
 	assert.ok(g.enemies.length > 1);

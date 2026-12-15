@@ -45,7 +45,23 @@ try {
 		await map(x, 23);
 	}
 	assert.equal(await p.evaluate(() => state().cash), 100);
+	await click("play");
+	await p.evaluate(() => {
+		const g = state();
+		for (let i = 0; i < 2; i++) {
+			if (!g.running) g.play();
+			while (g.running && !g.paused) g.step();
+		}
+	});
 	await map(44, 23);
+	await click("expand");
+	assert.equal(await p.locator("#grid button").count(), 15);
+	assert.ok(!(await p.innerText("#grid")).includes("undefined"));
+	await p.hover("#bp05");
+	await shot("research");
+	await p.hover("#bp01");
+	await click("learn");
+	await click("return");
 	await click("tier0");
 	await p.waitForFunction(() => state().towers[0].tiers[0] === 1);
 	await shot("upgrade");
@@ -65,7 +81,10 @@ try {
 			if (!g.status)
 				for (const t of g.towers)
 					for (const path of [0, 0, 2, 2, 0, 0, 0])
-						if (path !== 2 || t.tiers[2] < 2) g.upgrade(t, path);
+						if (path !== 2 || t.tiers[2] < 2) {
+							if (g.plans[t.k][path] === t.tiers[path]) g.research(t.k, path);
+							g.upgrade(t, path);
+						}
 		}
 		return [g.wave, g.status, g.lives, g.cash];
 	});
@@ -73,7 +92,12 @@ try {
 	assert.equal(final[1], "Shipment secured");
 	await p.waitForSelector("#again");
 	await shot("victory");
-	await click("again");
+	await click("continue");
+	await click("play");
+	await p.waitForFunction(() => state().wave === 41);
+	await click("settings");
+	p.once("dialog", (d) => d.accept());
+	await click("reset");
 	await p.waitForFunction(() => window.state && state().wave === 0);
 	await click("play");
 	const failed = await p.evaluate(() => {

@@ -1,6 +1,8 @@
 import type { Game } from "./sim";
-type Bus = "music" | "effects" | "ambient" | "ui";
+type Bus = "destruction" | "music" | "effects" | "ambient" | "ui";
 export const prefs = {
+	destruction: 50,
+	autoPause: false,
 	music: 30,
 	effects: 45,
 	ambient: 15,
@@ -53,7 +55,26 @@ window.addEventListener("pointerdown", (e) => {
 		tone("ui", 630, 0.08, "triangle", 930);
 });
 window.addEventListener("keydown", unlock);
-export function sound(name: string) {
+export function sound(name: string, layer = 0) {
+	const notes: Record<string, number> = {
+		peel: 680 - layer * 38,
+		split: 850,
+		bossDown: 112,
+		phase: 180,
+		metal: 340,
+		glass: 1240,
+		repair: 410,
+		scan: 710,
+	};
+	const hz = notes[name];
+	if (hz)
+		tone(
+			"destruction",
+			hz,
+			0.11,
+			name === "metal" ? "square" : "triangle",
+			hz * (name === "repair" || name === "scan" ? 2 : 0.48),
+		);
 	if (name === "place") {
 		tone("effects", 260, 0.14, "triangle", 56);
 		tone("effects", 135, 0.3, "sawtooth", 490);
@@ -65,7 +86,7 @@ export function sound(name: string) {
 }
 export function music(g: Game) {
 	if (!ctx || document.hidden || ctx.currentTime < next) return;
-	const boss = g.running && g.wave % 20 === 0,
+	const boss = g.running && g.enemies.some((e) => e.k >= 10),
 		active = g.running && !g.paused;
 	next = ctx.currentTime + (boss ? 0.22 : active ? 0.29 : 0.44);
 	const n = [146.83, 220, 293.66, 329.63, 261.63, 196, 246.94, 220][beat % 8];
