@@ -1,0 +1,1 @@
+Project reference from https://github.com/gamedev-skills/awesome-gamedev-agent-skills/tree/5e8c07b9b0298fc565b7336cc5f6e4f2fe655509 (Apache-2.0). Flattened for project discovery. Includes router, 82 skills and referenced support files. See LICENSE and NOTICE. No upstream scripts run during installation.
