@@ -466,7 +466,7 @@ aside {
 	color: #0b2841;
 	opacity: 1;
 }
-#panel.failed {
+#panel:is(.failed, .victory) {
 	inset: 0;
 	width: 100%;
 	height: 100%;
@@ -541,4 +541,88 @@ aside {
 	#blueprints section {
 		grid-template-columns: 1fr;
 	}
+}
+#panel.victory {
+	background:
+		radial-gradient(ellipse, #042532f2, #055246ad 56%, #061b32e3),
+		linear-gradient(#06393cb0, transparent, #053b39ac);
+}
+.coin, .fc::before {
+	content: "FC";
+	display: inline-grid;
+	place-items: center;
+	width: 1.75em;
+	height: 1.75em;
+	border-radius: 50%;
+	vertical-align: middle;
+	background: #ffca4a;
+	color: #754009;
+	font: 1000 .8em/1 system-ui;
+	letter-spacing: -.08em;
+	box-shadow: inset 0 0 0 2px #ffe795, inset 0 0 0 3px #c88210, 0 2px #985209;
+	text-shadow: none;
+	margin-right: .3em;
+}
+.coin::after { content: "FC"; }
+#panel .verdict {
+	width: min(100%, 75vw);
+	display: grid;
+	justify-items: center;
+	gap: clamp(4px, 1.65vh, 20px);
+	text-shadow: 0 2px 3px #071832;
+}
+#panel.victory span {
+	color: #acffe6;
+	font-weight: 900;
+	letter-spacing: .28em;
+}
+#panel .verdict h1 { font-size: min(13vw, 19vh); }
+#panel.victory h1 {
+	text-shadow: 0 .035em #20c695, 0 .07em #04534f;
+}
+.verdict .recap {
+	margin-top: 1.5vh;
+	display: grid;
+	grid-template-columns: repeat(4,1fr);
+	width: min(100%, 680px);
+	padding: 1.6vh 0;
+	background: #091b32da;
+	border: 1px solid #ffffff35;
+	border-radius: 12px;
+	color: #bdcfe4;
+	font-size: clamp(11px, 1.6vh, 17px);
+	text-transform: uppercase;
+}
+.recap div + div { border-left: 1px solid #ffffff30; }
+.recap b {
+	display: block;
+	color: white;
+	font-size: 1.55em;
+	text-transform: none;
+}
+.recap div:last-child b { color: #ffdb7a; }
+.verdict .mvp { font-size: 1.15em; }
+.verdict .actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 1.25vh;
+}
+#panel .verdict .reward {
+	width: 100%;
+	color: #ffda72;
+	font-size: 1.12em;
+	line-height: 1.6;
+	margin-bottom: 1vh;
+}
+#panel .verdict button, #panel.failed #again {
+	width: auto;
+	margin: 0;
+	font-size: 1.08em;
+	padding: .6em 1.2em;
+}
+#panel.victory #continue {
+	background: #ffbe42;
+	color: #192138;
+	font-weight: 900;
 }

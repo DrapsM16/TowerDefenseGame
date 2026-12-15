@@ -124,6 +124,8 @@ try {
 	console.log(final);
 	assert.equal(final[1], "Shipment secured");
 	await p.waitForSelector("#again");
+	assert.equal(await p.innerText(".verdict h1"), "VICTORY");
+	assert.match(await p.innerText(".reward"), /Factory Credits/);
 	await shot("victory");
 	await click("continue");
 	await click("play");

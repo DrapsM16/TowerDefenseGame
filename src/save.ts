@@ -98,7 +98,7 @@ export function decode(text: string) {
 	)
 		throw Error("Invalid inventory");
 	if (
-		!shape(version < 8 ? { ...g, ...data } : data, g) ||
+		!shape(version < 8 ? { ...g, ...data } : data, { ...g, earned: data.earned, soldStats: data.soldStats }) ||
 		(version >= 7 &&
 			(data.medals.length !== maps.length ||
 				!data.medals.every((n: number) => int(n, 15)))) ||
@@ -170,6 +170,12 @@ export function decode(text: string) {
 		)
 	)
 		throw Error("Invalid data");
+	if (data.earned !== undefined && !int(data.earned, Number.MAX_SAFE_INTEGER))
+		throw Error("Invalid earnings");
+	const stats = data.soldStats;
+	if (stats !== undefined && (!stats || !int(stats.kills, Number.MAX_SAFE_INTEGER) ||
+		!int(stats.best, stats.kills) || !Number.isFinite(stats.damage) || stats.damage < 0 ||
+		!int(stats.kind, names.length - 1))) throw Error("Invalid tower statistics");
 	Object.assign(g, data);
 	if (
 		(version < 8 ? legacyHash(data) : g.hash()) !== hash ||

@@ -230,7 +230,7 @@ export class Game {
 			n = bin.curls.splice(i, 1)[0].n;
 		} else bin.curls = [];
 		const grams = 20 * n;
-		this.cash += grams;
+		this.earn(grams);
 		bin.count -= n;
 		return grams;
 	}
@@ -259,7 +259,7 @@ export class Game {
 		this.fraction +=
 			n * (this.freeplay ? 0.5 / (1 + Math.max(0, this.wave - 100) / 100) : 1);
 		const m = Math.floor(this.fraction);
-		this.cash += m;
+		this.earn(m);
 		this.fraction -= m;
 	}
 	research(k: number, p: number) {
@@ -486,6 +486,25 @@ export class Game {
 		t.price = t.left = 0;
 	}
 	lives = 200;
+	earned?: number;
+	soldStats?: { kills: number; damage: number; best: number; kind: number };
+	earn(grams: number) {
+		this.cash += grams;
+		this.earned = (this.earned ?? 0) + grams;
+	}
+	recap() {
+		const total = { ...(this.soldStats ?? { kills: 0, damage: 0, best: 0, kind: 0 }) };
+		for (const t of this.towers) this.addStats(total, t);
+		return total;
+	}
+	private addStats(total: NonNullable<Game["soldStats"]>, t: Tower) {
+		total.kills += t.kills;
+		total.damage += t.damage;
+		if (t.kills > total.best) {
+			total.best = t.kills;
+			total.kind = t.k;
+		}
+	}
 	cash = 750;
 	wave = 0;
 	running = false;
@@ -532,6 +551,7 @@ export class Game {
 			if (this.bins[t.id]?.count) return;
 			if (t.k === 17) demolish(this, t);
 			delete this.bins[t.id];
+			this.addStats(this.soldStats ??= { kills: 0, damage: 0, best: 0, kind: 0 }, t);
 			this.cash += Math.floor(t.spent * 0.7);
 			this.towers = this.towers.filter((q) => q !== t);
 			this.enemies = this.enemies.filter((e) => !e.dead);

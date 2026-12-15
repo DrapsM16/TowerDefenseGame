@@ -332,7 +332,7 @@
 #hud #panel {
 	z-index: 2;
 }
-#hud #panel.failed {
+#hud #panel:is(.failed, .victory) {
 	z-index: 12;
 }
 #hud .poop svg {

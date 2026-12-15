@@ -84,7 +84,7 @@ el("hud").innerHTML =
 	btn("settings", "Settings", "⚙") +
 	'</header><div id="boss" hidden></div><button id="chill" data-tip="Slow traffic by 55% for 15 seconds of running waves. Each rental costs 75 g more."></button><aside><div id="swap"><button id="towerTab">Towers</button><button id="powerTab">Abilities</button></div><button id="heroBtn"></button><div id="towerRack">' +
 	rack() +
-	`</div><div id="powerRack" hidden><strong id="balance"></strong>${powers
+	`</div><div id="powerRack" hidden><strong id="balance" class="fc"></strong>${powers
 		.slice(0, 1)
 		.map(
 			(v, i) =>
@@ -199,7 +199,7 @@ function close() {
 	}
 	if (resume && !g.status && !inspect) g.paused = false;
 	resume = false;
-	panel.classList.remove("left", "machine", "failed");
+	panel.classList.remove("left", "machine", "failed", "victory");
 	panel.replaceChildren();
 
 	choice = -1;
@@ -1179,7 +1179,7 @@ function hud() {
 		hb.dataset.tip = `${h.name} • ${h.role} • ${h.skill} at level 3 · ${h.effect}`;
 		hb.innerHTML = `<img alt="" data-model="${12 + g.hero},${hero?.tiers.join() ?? "0,0,0"},${hero ? heroLevel(hero) : 1}"><span>${h.name} ${hero ? `L${heroLevel(hero)}` : ""}<small>${!hero ? (g.hero === 1 ? "650 g" : "300 g") : hero.left ? "Printing" : hero.cd ? `${Math.ceil(hero.cd / 30)}s` : heroLevel(hero) >= 3 ? h.skill : "Hero"}</small></span>`;
 	}
-	label("balance", g.sandbox ? "Sandbox" : `◆ ${g.credits} FC`);
+	label("balance", g.sandbox ? "Sandbox" : `${g.credits} FC`);
 	powers.slice(0, 1).forEach((item, i) => {
 		label(`qty${i}`, g.sandbox ? "Unlimited" : `× ${g.inventory[i]} owned`);
 		const use = el(`use${i}`) as HTMLButtonElement;
@@ -1191,28 +1191,30 @@ function hud() {
 	if (g.status && !el("again") && !prefsDialog.open) {
 		close();
 		panel.hidden = false;
-		panel.innerHTML =
-			"<h2>" +
-			g.status +
-			"</h2>Wave " +
-			g.wave +
-			" • " +
-			g.towers.reduce((n, t) => n + t.kills, 0) +
-			" recycled" +
-			(g.status === "Shipment secured"
-				? `<strong>${g.sandbox ? "Sandbox" : `★ ${maps[g.map].name} · ${waveNames[g.target / 20 - 2]} medal<br>+${g.prize} Factory Credits`}</strong>` +
-					btn("endHome", "Home", "Home") +
-					btn("continue", "Continue freeplay", "Continue freeplay")
-				: "") +
-			btn("again", "Play again", "Play again");
-		if (g.status === "Line breached") {
-			panel.classList.add("failed");
-			panel.innerHTML = `<div class="verdict"><span>PRODUCTION LINE BREACHED</span><h1>FAILED</h1><p>Wave ${g.wave} <strong> / </strong> ${g.towers.reduce((n, t) => n + t.kills, 0).toLocaleString()} recycled</p>${btn("again", "Play again", "↻  Play again")}</div>`;
-		}
-		panel
-			.querySelector(".verdict")
-			?.insertAdjacentHTML("beforeend", btn("endHome", "Home", "Home"));
-		if (el("endHome")) el("endHome").onclick = menu;
+		const won = g.status === "Shipment secured";
+		const { kills, damage, best, kind } = g.recap();
+		const top = names[kind] || heroes[kind - 12]?.name || "Tower";
+		const stat = (label: string, value: string) => `<div>${label}<b>${value}</b></div>`;
+		const reward = g.sandbox
+			? "Sandbox"
+			: `★ ${maps[g.map].name} · ${waveNames[g.target / 20 - 2]} medal · <i class="coin" aria-hidden="true"></i> +${g.prize} Factory Credits`;
+		panel.classList.add(won ? "victory" : "failed");
+		panel.innerHTML = `<div class="verdict">
+			<span>${won ? "SHIPMENT SECURED" : "PRODUCTION LINE BREACHED"}</span>
+			<h1>${won ? "VICTORY" : "FAILED"}</h1>
+			<div class="recap">
+				${stat("Wave", String(g.wave))}
+				${stat("Pops", kills.toLocaleString())}
+				${stat("Damage", Math.round(damage).toLocaleString())}
+				${stat("Earned", (g.earned ?? 0).toLocaleString() + " g")}
+			</div>
+			${best ? `<div class="mvp">Most pops · <strong>${top}</strong> · ${best.toLocaleString()}</div>` : ""}
+			<div class="actions">
+			${won ? `<strong class="reward">${reward}</strong>${btn("continue", "Continue freeplay", "▶  Continue freeplay")}` : ""}
+			${btn("again", "Play again", "↻  Play again")}
+			${btn("endHome", "Home", "Home")}</div>
+		</div>`;
+		el("endHome").onclick = menu;
 		el("again").onclick = restart;
 		if (el("continue"))
 			el("continue").onclick = () => {

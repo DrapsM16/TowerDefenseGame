@@ -323,7 +323,7 @@ export function activate(g: Game, t: Tower) {
 		t.active = 240;
 		if (t.focus < 2) {
 			t.focus = Math.max(0, t.focus) + 1;
-			g.cash += 2000;
+			g.earn(2000);
 			if (!g.sandbox) g.work[3] += 2000;
 		}
 	} else return;

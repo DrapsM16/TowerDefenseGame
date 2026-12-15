@@ -712,3 +712,14 @@ test("advanced and expert progressively reduce usable sites and belt length", ()
 			maps[5].route.length < maps[4].route.length,
 	);
 });
+
+test("recap keeps sold tower pops and excludes sale refunds from earnings", () => {
+	const g = new Game(), t = tower({ x: 10, y: 10 }, 0, 1);
+	Object.assign(t, { left: 0, damage: 73, kills: 25 });
+	g.towers.push(t);
+	g.pay(48);
+	g.sell(t);
+	const restored = decode(encode(g));
+	assert.equal(restored.earned, 48);
+	assert.deepEqual(restored.recap(), { kills: 25, damage: 73, best: 25, kind: 0 });
+});

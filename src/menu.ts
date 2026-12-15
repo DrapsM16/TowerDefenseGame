@@ -33,7 +33,7 @@ export function home(
 	function front() {
 		lobby.innerHTML = `<section class="factoryHome"><h1 class="brand">DRAPS<span>LABS</span><br><b>DEFENSE</b></h1>
 <nav class="stations" aria-label="Factory stations">${stations.map(({ id, label, color }) => `<button id="${id}" aria-label="${label}" style="--stripe:#${color}"><b>${label}</b></button>`).join("")}</nav>
-<div class="balance" aria-label="Factory credits">◆ ${g.credits} FC</div>${active ? `<button id="resumeRun">Resume · ${maps[g.map].name} · Wave ${g.wave}</button>` : ""}</section>`;
+<div class="balance" aria-label="Factory credits"><i class="coin" aria-hidden="true"></i> ${g.credits} FC</div>${active ? `<button id="resumeRun">Resume · ${maps[g.map].name} · Wave ${g.wave}</button>` : ""}</section>`;
 		get("newGame").onclick = select;
 		get("library").onclick = book;
 		get("store").onclick = store;
@@ -41,7 +41,7 @@ export function home(
 		if (active) get("resumeRun").onclick = leave;
 	}
 	function store() {
-		lobby.innerHTML = `<section class="terminal setup"><header><button id="back">‹ Back</button><h2>Ability shop</h2><strong>◆ ${g.credits} FC</strong></header><div class="products">${powers
+		lobby.innerHTML = `<section class="terminal setup"><header><button id="back">‹ Back</button><h2>Ability shop</h2><strong><i class="coin" aria-hidden="true"></i> ${g.credits} FC</strong></header><div class="products">${powers
 			.slice(0, 1)
 			.map(
 				(item, i) =>
