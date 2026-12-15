@@ -1,3 +1,4 @@
+import {prefs} from "./audio"
 import {type art,colors,ink,white,metal,gold} from './art'
 import {type Tower,range} from './towers'
 export function models(w:ReturnType<typeof art>){
@@ -26,7 +27,7 @@ export function models(w:ReturnType<typeof art>){
  let n=nozzles.get(t.id)
  if(!t.left){if(n){n.dispose();nozzles.delete(t.id)}return}
  if(!n){n=group();nozzles.set(t.id,n);box(ink,0,0,4,2.5,2.5,3,n);box(colors[0],0,0,4,2.8,2.8,2,n);disk(gold,0,0,2,.65,1,n);disk('ffe734',0,0,.8,.14,1.6,n);box(ink,0,0,18,1,1,26,n)}
- n.position.set(t.x+1.1*Math.sin(36*f),t.path<0?f*3.7:4,-t.y+1.1*Math.cos(24*f))
+ n.position.set(t.x+(prefs.motion?0:1.1*Math.sin(36*f)),t.path<0?f*3.7:4,-t.y+(prefs.motion?0:1.1*Math.cos(24*f)))
  }
  const radius=disk('8fecff.23',0,0,.42,1,.04),foot=disk('90ff74.55',0,0,.48,2.44,.05)
  function draw(ts:Tower[],preview?:Tower,ok=true,ghost=false){

@@ -1,3 +1,4 @@
+import {music,sound,prefs} from "./audio"
 import {save,load,encode,decode,slot,warning} from "./save"
 import {paths,details} from "./paths";import {activate,kinds} from "./combat"
 import {foes} from "./foes"
@@ -37,6 +38,10 @@ el('settings').onclick=()=>{
  if(g.status)return
  g.paused=true;close();panel.hidden=false
  panel.innerHTML='<h2>Workshop • Guest '+slot+'</h2><strong>Level '+(1+Math.floor(g.playerXP/250))+' • '+g.playerXP%250+'/250 XP</strong><small>Additional machines arrive in a future release.</small>'+names.map((n,i)=>n+' • '+Math.floor(g.xp[i])+' XP').join('<br>')+'<div class="row">'+[1,2,3].map(i=>btn('guest'+i,'Switch profile','Guest '+i)).join('')+'</div><small>Right drag to pan • Wheel to zoom • I to inspect and return</small><div id="prefs"></div>'+btn('lab','Sandbox','Sandbox')+btn('export','Backup','Export save')+'<label>Import<input type="file" id="import" accept=".json"></label>'+btn('reset','Restart','Restart run')+btn('x','Close','Close')
+// Profile settings
+const settings=el('prefs')
+settings.innerHTML=(Object.keys(prefs) as (keyof typeof prefs)[]).map(k=>'<label>'+({motion:'Reduced motion',low:'Low graphics',ui:'UI',ambient:'Ambience',music:'Music',effects:'Effects'})[k]+'<input id="opt'+k+'" '+(typeof prefs[k]==='boolean'?'type="checkbox" '+(prefs[k]?'checked':''):'type="range" min="0" max="100" value="'+prefs[k]+'"')+'></label>').join('')
+settings.oninput=e=>{const f=e.target as HTMLInputElement;Object.assign(prefs,{[f.id.slice(3)]:f.type==='checkbox'?f.checked:Number(f.value)});localStorage.setItem('mix',JSON.stringify(prefs));quality()}
  for(let i=1;i<=3;i++)el('guest'+i).onclick=async()=>{await save(g);localStorage.setItem('guest',String(i));location.reload()}
  el('lab').onclick=async()=>{await save(g);sandbox()}
  el('reset').onclick=()=>{if(confirm('Restart this run? Earned XP stays.'))restart()}
@@ -56,7 +61,7 @@ function pointer(e:MouseEvent){const a=world.point(e);if(e.shiftKey){a.x=Math.ro
 canvas.onpointermove=e=>mouse=pointer(e)
 canvas.onpointerleave=()=>mouse=undefined
 canvas.onclick=e=>{if(inspect||g.status)return;const p=pointer(e)
-if(choice>=0){if(g.place(p,choice))close();return}
+if(choice>=0){if(g.place(p,choice)){sound("place");close()};return}
 let t=g.towers.find(t=>dist(t,p)<2.7);if(t)select(t);else close()}
 window.onkeydown=e=>{if(e.key==='Escape')inspect?toggle():close();if(e.key==='i')toggle();if(!inspect&&e.key===' '&&e.target===document.body){e.preventDefault();if(g.paused)g.play();else g.paused=true}}
 function label(id:string,v:string|number){if(el(id).textContent!==String(v))el(id).textContent=String(v)}
@@ -83,5 +88,19 @@ label("hp",g.sandbox?"LAB":g.lives);label('grams',g.cash);label('wave','▰ '+g.
 label('note',warning?warning:choice>=0?(mouse&&g.reason(mouse,choice)||'Click to print • Shift snaps • Esc cancels'):g.paused?(g.running?"Paused":"Next   "+g.preview()):g.enemies.some(e=>e.warning)?"⚠ Boss releasing reinforcements":"")
 if(pick)label('sell',pick.left?'Cancel print +'+pick.price+' g':'Sell • '+Math.floor(pick.spent*.7)+' g');if(pick)upgrades(pick);abilities()
 }
+function quality(){engine.setHardwareScalingLevel(prefs.low?1.6:1);resize()}
+quality()
+let priorEnemies=new Map<number,number>(),jobs=0,wave=0
+function audio(){
+ music(g)
+ const now=g.towers.filter(t=>t.left).length
+ if(jobs>now)sound('done')
+ jobs=now
+ if(g.wave!==wave&&g.wave%20===0)sound('boss')
+ wave=g.wave
+ for(const e of g.enemies)priorEnemies.delete(e.id)
+ for(const k of priorEnemies.values()){sound(k===4||k>=7?'robot':'plastic');break}
+ priorEnemies=new Map(g.enemies.map(e=>[e.id,e.k]))
+}
 Object.assign(window,{state:()=>g})
-engine.runRenderLoop(()=>{clock.advance(g,Math.min(engine.getDeltaTime(),250));world.move(g.tick/30);draw(g.towers,choice>=0&&mouse?tower(mouse,choice,-1):pick,!mouse||!g.reason(mouse,choice),choice>=0);renderFoes(g);hud();checkpoint();scene.render()})
+engine.runRenderLoop(()=>{clock.advance(g,Math.min(engine.getDeltaTime(),250));audio();world.move(prefs.motion?0:g.tick/30);draw(g.towers,choice>=0&&mouse?tower(mouse,choice,-1):pick,!mouse||!g.reason(mouse,choice),choice>=0);renderFoes(g);hud();checkpoint();scene.render()})

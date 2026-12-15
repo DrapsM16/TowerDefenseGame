@@ -1,3 +1,4 @@
+import {prefs} from "./audio"
 import {type art,ink,white,metal,gold} from './art'
 import type {Game} from './sim'
 import type {Enemy} from './combat'
@@ -26,7 +27,7 @@ export function foes(w:ReturnType<typeof art>){
  const ids=new Set(g.enemies.map(e=>e.id))
  for(const [id,u] of list)if(!ids.has(id)){u.p.dispose();list.delete(id)}
  for(const e of g.enemies){let u=list.get(e.id);if(!u){u=make(e);list.set(e.id,u)}
- u.p.position.set(e.x,0,-e.y);u.b.rotation.y=Math.sin(g.tick*.16+e.id)*.1
+ u.p.position.set(e.x,0,-e.y);u.b.rotation.y=prefs.motion?0:Math.sin(g.tick*.16+e.id)*.1
  u.bar.scaling.x=e.hp/e.max;u.bar.setEnabled(e.hp<e.max||e.k>=8)
  u.bar.material=w.mat(e.warning?'ff3322':e.slow?'4efafa':'87ef66')
  u.b.scaling.y=e.k<4?.55+.15*Math.ceil(e.hp/e.max*3):1
