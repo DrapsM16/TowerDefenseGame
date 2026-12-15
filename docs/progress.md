@@ -5,3 +5,4 @@
 - 4. Animate parallel prints, upgrades and cancellation. Tests cover fixed duration, pause and single refund.
 - 5. Add targeting, layered prints, status effects, robots and bosses. Test leak, resistance, split, detection and healing.
 - 6. Author 40 waves with previews, rewards, automatic start and end states. All spawn lists, defeat and final clear tested.
+- 7. Implement 60 upgrade steps, model changes, signature abilities, sandbox and tier locks. All path orders and cooldowns tested.

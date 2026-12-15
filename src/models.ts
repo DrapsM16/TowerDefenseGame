@@ -14,7 +14,9 @@ export function models(w:ReturnType<typeof art>){
  barrel(1,.95,1.15,t.k?white:metal);barrel(1.9,.73,1.3,ink);barrel(2.4,.53,.55,t.k?'37faff':gold)
  }else if(t.k===2){disk(ink,0,0,1.35,1.55,2.85,head);disk(c,0,0,1.5,1.41,2.85,head);disk(white,0,0,3,1,.22,head);disk(metal,0,0,3.25,.68,.35,head);box(white,1.58,0,1.5,1.6,.9,1,head);box(ink,2.4,0,1.5,.48,1.4,1.2,head)}
  else {for(const y of [-.95,.95]){for(const x of [-1.19,1.19])disk(ink,x,y,1,1.08,.34,head).rotation.z=1.57;disk(c,0,y,1,1,2.2,head).rotation.z=1.57;box(white,0,y,2,.25,.7,.1,head)}}
- return {p,head}
+ for(let j=0;j<3;j++)for(let i=0;i<t.tiers[j];i++){let a=j*2.09+i*.32;box(i===4?gold:[white,metal,c][j],1.85*Math.sin(a),1.85*Math.cos(a),1.5+i*.2,.46,.46,1+i*.4,head)}
+ if(t.tiers.includes(5)){disk(gold,0,0,.81,2.26,.12,p);head.scaling.setAll(1.18);if(t.tiers[1]===5&&t.k<2)for(const s of [-1,1])box(c,1.65,s*1.15,.9,2.3,.55,.6,head)}
+ return {p,head,key:t.tiers.join()} 
  }
  const units=new Map<number,ReturnType<typeof make>>()
  const nozzles=new Map<number,ReturnType<typeof group>>()
@@ -29,7 +31,7 @@ export function models(w:ReturnType<typeof art>){
  const radius=disk('8fecff.23',0,0,.42,1,.04),foot=disk('90ff74.55',0,0,.48,2.44,.05)
  function draw(ts:Tower[],preview?:Tower,ok=true,ghost=false){
  for(const [id,u] of units)if(!ts.some(t=>t.id===id)){nozzles.get(id)?.dispose();nozzles.delete(id);u.p.dispose();units.delete(id)}
- for(const t of ts){let u=units.get(t.id);if(!u){u=make(t);units.set(t.id,u)}print(t,u);u.head.rotation.y=t.aim}
+ for(const t of ts){let u=units.get(t.id);if(u&&u.key!==t.tiers.join()){u.p.dispose();u=undefined}if(!u){u=make(t);units.set(t.id,u)}print(t,u);u.head.rotation.y=t.aim}
  radius.setEnabled(!!preview);foot.setEnabled(!!preview&&ghost)
  if(preview){const t=preview;radius.position.set(t.x,.42,-t.y);radius.scaling.set(range(t),1,range(t));foot.position.set(t.x,.5,-t.y);foot.material=w.mat(ok?'90ff74.55':'ff2323.8')}
  }

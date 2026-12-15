@@ -1,7 +1,13 @@
+import {allowed,unlock} from "./paths";import {dist} from "./map";import {range} from "./towers"
 import waves from "./waves.json";import {kinds} from "./combat"
 import {combat,enemy,type Enemy,type Fx} from "./combat"
 import {fits,type Point} from "./map"; import {tower,type Tower,cost} from "./towers"
 export class Game {
+ discount(p:Point){return this.towers.some(t=>t.k===3&&t.tiers[2]===5&&dist(t,p)<=range(t))?.8:1}
+ base(p:Point,k:number){return Math.round(cost[k]*this.discount(p))}
+ price(t:Tower,p:number){return Math.round([75,150,280,510,950][t.tiers[p]]*this.discount(t))}
+ lock(t:Tower,p:number){return t.left?'Printing':!allowed(t,p)?'Locked path':!this.sandbox&&this.xp[t.k]<unlock[t.tiers[p]]?unlock[t.tiers[p]]+' XP required':this.price(t,p)>this.cash?'Need filament':''}
+ upgrade(t:Tower,p:number){if(!this.lock(t,p))return this.queue(t,p,this.price(t,p));return false}
  status='';sandbox=false;pending:number[]=[];delay=0;cleared=0
  preview(){return waves[this.wave]?.split(' ').map(s=>{const [i,n]=s.split(':').map(Number);return n+' '+kinds[i]}).join(' · ')??''}
  play(){if(this.status)return
@@ -25,8 +31,8 @@ xp=[0,0,0,0];enemies:Enemy[]=[];fx:Fx[]=[];trails:(Point&{life:number,id:number}
  finish(t:Tower){if(t.path>=0){t.tiers[t.path]++;t.spent+=t.price}t.left=t.price=0;t.path=-1}
  cancel(t:Tower){if(!this.towers.includes(t)||!t.left)return;this.cash+=t.price;if(t.path<0)this.towers.splice(this.towers.indexOf(t),1);t.path=-1;t.price=t.left=0}
  lives=200;cash=750;wave=0;running=false;auto=false;id=0;towers:Tower[]=[]
- reason(p:Point,k:number){return !fits(p,this.towers)?'Clear the belt, machines and edges':this.cash<cost[k]?'Need more filament':''}
- place(p:Point,k:number){if(!cost[k]||this.reason(p,k))return;let t=tower(p,k,++this.id);if(this.running){t.left=t.duration=45;t.price=cost[k]}this.cash-=cost[k];this.towers.push(t);return t}
+ reason(p:Point,k:number){return !fits(p,this.towers)?'Clear the belt, machines and edges':this.cash<this.base(p,k)?'Need more filament':''}
+ place(p:Point,k:number){if(!cost[k]||this.reason(p,k))return;let t=tower(p,k,++this.id);t.spent=this.base(p,k);if(this.running){t.left=t.duration=45;t.price=t.spent}this.cash-=t.spent;this.towers.push(t);return t}
  sell(t:Tower){if(!t.left&&this.towers.includes(t)){this.cash+=Math.floor(t.spent*.7);this.towers=this.towers.filter(q=>q!==t)}}
  tick=0; seed=42; paused=true; speed=1
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296}
