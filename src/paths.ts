@@ -9,7 +9,7 @@ export const paths = [
 			"Precision optics",
 			"Smart targeting",
 			"Eagle Eye",
-			"Mark targets for +50% team damage",
+			"Hits mark hulls for +50% team damage • Paint the Line reveals and marks all current hulls in range for 8s (45s cooldown)",
 		],
 		[
 			"Fast feed",
@@ -17,7 +17,7 @@ export const paths = [
 			"Triple feed",
 			"Rotary drive",
 			"Overdrive",
-			"Sustained fire opens two extra heads",
+			"Two extra targets from volley 3 • Rapid Reload doubles feed speed for 6s (50s cooldown)",
 		],
 		[
 			"Steel pins",
@@ -25,7 +25,7 @@ export const paths = [
 			"Armour breaker",
 			"Hydraulic ram",
 			"Demolition Engine",
-			"Broken plates burst into shrapnel",
+			"Plate breaks spray 36 damage nearby • Plate Punch doubles damage against plated targets for 8s (60s cooldown)",
 		],
 	],
 	[
@@ -35,7 +35,7 @@ export const paths = [
 			"Fine beam",
 			"Hot core",
 			"Solar Core",
-			"Ramp up on one target",
+			"Up to 13× on one target • Solar Flare starts at full focus for 5s (60s cooldown)",
 		],
 		[
 			"Fast pulse",
@@ -43,7 +43,7 @@ export const paths = [
 			"Rapid pulse",
 			"Pulse train",
 			"Prism Array",
-			"Split into four extra beams",
+			"Four extra beams • Mirror Field hits up to 8 more targets for 7s (55s cooldown)",
 		],
 		[
 			"Preheat",
@@ -51,7 +51,7 @@ export const paths = [
 			"Ignition",
 			"Furnace",
 			"Meltdown",
-			"Leave burning trails",
+			"Leave 3s burning trails • Flash Furnace doubles trail radius and damage for 6s (65s cooldown)",
 		],
 	],
 	[
@@ -87,7 +87,7 @@ export const paths = [
 			"Reclaim",
 			"Refinery",
 			"Closed Loop",
-			"4× production • +20 g per 10 nearby shells (max 120 g/wave)",
+			"4× production • +20 g per 10 nearby shells (max 120 g/wave) • Scrap Press drops 20 g per nearby hull, up to 200 g (60s cooldown)",
 		],
 		[
 			"Inspection Module",
@@ -103,7 +103,7 @@ export const paths = [
 			"Exchange",
 			"Freight",
 			"Supply Chain",
-			"+860 g/wave • +20 g per neighbour (max 160 g) • 20% discount",
+			"+860 g/wave • +20 g per neighbour (max 160 g) • 20% discount • Bulk Delivery drops 40 g per nearby ally, up to 240 g (75s cooldown)",
 		],
 	],
 	[
@@ -399,6 +399,19 @@ export function details(t: Tower, p: number) {
 				? " • Detect clear + cloak"
 				: "")
 		);
+	if (n < 4 && (t.k === 0 || t.k === 1)) {
+		const laser = t.k === 1;
+		return [
+			["Extend reach", "Detect clear PETG and cloaked Benchys",
+				laser ? "Repeated hits build focus up to +20% damage" : "Every fifth volley marks its first target for 1s (+50% team damage)",
+				laser ? "Focus builds to +40% damage" : "Every third volley marks its first target for 1.5s"],
+			["Faster cycling and one extra target", "Faster cycling and a second extra target",
+				laser ? "Secondary beams deal +10% damage" : "Sustained fire adds one target from volley 5",
+				laser ? "Secondary beams deal +20% damage" : "One extra target from volley 3"],
+			laser ? ["Increase damage and plate heating", "Heat plates faster and hit an extra target", "Fully heated plates take +20% beam damage", "Fully heated plates take +40% beam damage"] :
+				["Double base impact", "Extra target and heavier impacts", "Pierce armour for 3× plate damage", "3× plate damage and briefly slow unarmoured non-boss hulls"],
+		][p][n];
+	}
 	if (n === 1 && p === 0 && t.k !== 3)
 		return "Detect clear PETG and cloaked Benchys";
 	if (p === 2 && n === 2 && t.k === 0)

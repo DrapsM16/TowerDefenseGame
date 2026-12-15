@@ -170,6 +170,9 @@ export const milestones = [
 	0, 3, 6, 9, 13, 16, 20, 24, 28, 32, 36, 40, 45, 50, 55, 61, 67, 73, 79, 85,
 ];
 export const skills: Record<number, string[]> = {
+	0: ["Paint the Line", "Rapid Reload", "Plate Punch"],
+	1: ["Solar Flare", "Mirror Field", "Flash Furnace"],
+	3: ["Scrap Press", "Material Lab", "Bulk Delivery"],
 	5: ["System Breach", "Destructive Inspection", "Overclock Protocol"],
 	10: ["Meteor Shower", "Factory Lockdown", "Emergency Extraction"],
 	17: ["Seismic Slam", "Air Superiority", "Swarm Surge"],
@@ -177,6 +180,9 @@ export const skills: Record<number, string[]> = {
 	19: ["Core Overload", "Experimental Batch", "Maximum Injection"],
 };
 export const variants: Record<number, string[]> = {
+	0: ["Spotter Battery", "Precision Driver", "Tracking Rotor", "Steel Cyclone", "Survey Hammer", "Impact Drum"],
+	1: ["Pulsed Sun", "Thermal Lens", "Scanning Prism", "Hot Splitter", "Spectral Furnace", "Pulse Kiln"],
+	3: ["Optical Recovery", "Bulk Recovery", "Field Lab", "Batch Lab", "Regional Freight", "Inspected Freight"],
 	5: [
 		"Spectral Analyzer",
 		"Surveillance Satellite",

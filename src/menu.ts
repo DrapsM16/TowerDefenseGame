@@ -1,3 +1,4 @@
+import { wordmark } from "./wordmark";
 import "./maps.css";
 import { stations } from "./workshop";
 import { heroes } from "./towers";
@@ -31,7 +32,7 @@ export function home(
 		goal = g.target,
 		hero = 1;
 	function front() {
-		lobby.innerHTML = `<section class="factoryHome"><h1 class="brand">DRAPS<span>LABS</span><br><b>DEFENSE</b></h1>
+		lobby.innerHTML = `<section class="factoryHome">${wordmark}
 <nav class="stations" aria-label="Factory stations">${stations.map(({ id, label, color }) => `<button id="${id}" aria-label="${label}" style="--stripe:#${color}"><b>${label}</b></button>`).join("")}</nav>
 <div class="balance" aria-label="Factory credits"><i class="coin" aria-hidden="true"></i> ${g.credits} FC</div>${active ? `<button id="resumeRun">Resume · ${maps[g.map].name} · Wave ${g.wave}</button>` : ""}</section>`;
 		get("newGame").onclick = select;

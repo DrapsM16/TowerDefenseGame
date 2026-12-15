@@ -154,3 +154,40 @@ test("every new capstone activates, cools down and saves mid-wave", () => {
 			assert.equal(copy.hash(), g.hash());
 		}
 });
+
+test("Riveter and Cutter actives respect cooldowns and survive reload", () => {
+	for (const id of [0, 1]) for (const p of [0, 1, 2]) {
+		const g = setup();
+		const t = g.place({ x: 106, y: 23 }, id)!;
+		t.tiers[p] = 5;
+		g.play();
+		const e = g.spawn(12, 73);
+		Object.assign(e, { x: t.x, y: t.y });
+		assert.ok(cast(g, t));
+		assert.ok(!cast(g, t));
+		if (!id && !p) assert.equal(e.mark, 240);
+		assert.ok(t.active && t.cd);
+		g.step();
+		assert.equal(decode(encode(g)).hash(), g.hash());
+	}
+});
+test("Recycler pays in collectible drops and empty casts spend no cooldown", () => {
+	for (const p of [0, 2]) {
+		const g = setup();
+		const t = g.place({ x: 106, y: 23 }, 3)!;
+		t.tiers[p] = 5;
+		g.play();
+		assert.ok(!cast(g, t));
+		assert.equal(t.cd, 0);
+		if (!p) Object.assign(g.spawn(12, 73), { x: t.x, y: t.y });
+		else {
+			const other = g.place({ x: 96, y: 23 }, 0)!;
+			other.left = 0;
+		}
+		const cash = g.cash;
+		assert.ok(cast(g, t));
+		assert.ok(!cast(g, t));
+		assert.equal(g.cash, cash);
+		assert.equal(g.collect(t.id), p ? 40 : 20);
+	}
+});

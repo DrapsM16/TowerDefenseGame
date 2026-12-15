@@ -33,7 +33,7 @@ export function models(w: ReturnType<typeof art>, field = false) {
 				p,
 			).rotation.y = -a;
 		}
-		const animate = t.k >= 17 ? machine(w, head, t) : undefined;
+		let animate = t.k >= 17 ? machine(w, head, t) : undefined;
 		if (t.k >= 17) {
 			animate?.(t);
 		} else if (t.k >= 12 && t.k < 15) {
@@ -486,6 +486,21 @@ export function models(w: ReturnType<typeof art>, field = false) {
 		if (t.tiers.includes(5)) {
 			disk(gold, 0, 0, 0.81, 2.32, 0.12, p);
 			head.scaling.setAll(1.12);
+		}
+		if ([0, 1, 3].includes(t.k) && t.tiers.includes(5)) {
+			const path = t.tiers.indexOf(5);
+			const tint = ["57ffde", "ad99ff", "ff9534"][path];
+			const halo = group(0, 0, 1.12);
+			halo.parent = p;
+			for (let j = 0; j < 8; j++) {
+				const a = j * Math.PI / 4;
+				box(tint, 2.05 * Math.cos(a), 2.05 * Math.sin(a), 0, .28, .28, .32, halo);
+			}
+			animate = (unit: Tower) => {
+				halo.setEnabled(unit.active > 0 || (unit.k === 3 && unit.cd > 30 * [59, 60, 74][path]));
+				if (!prefs.motion) halo.rotation.y = unit.active * .045 + unit.cd * .03;
+			};
+			animate(t);
 		}
 		if (t.id > 0)
 			for (const m of p.getChildMeshes()) {

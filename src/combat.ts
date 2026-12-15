@@ -340,6 +340,7 @@ function attack(g: Game, t: Tower) {
 	if (t.active) t.active--;
 	if (t.boost) t.boost--;
 	t.cool -=
+		(t.k === 0 && t.tiers[1] === 5 && t.active ? 2 : 1) *
 		(t.boost ? 1.2 : 1) *
 		aura.speed *
 		(g.champion?.k === 13 && g.champion.active ? 1.35 : 1);
@@ -419,15 +420,18 @@ function attack(g: Game, t: Tower) {
 		boost *
 		(hub?.tiers[2] === 5 ? 1.6 : 1);
 	if (hub?.tiers[1] === 5 && ++hub.chain % 5 === 0) power *= 2;
-	if (t.k === 1 && a === 5) power *= 1 + Math.min(12, t.chain * 0.4);
+	if (t.k === 1 && a >= 3) {
+		if (a === 5) power *= t.active ? 13 : 1 + Math.min(12, t.chain * 0.4);
+		else power *= 1 + Math.min(a === 4 ? 0.4 : 0.2, (t.chain - 1) * 0.05);
+	}
 	for (const [lane, e] of targets
 		.slice(
 			0,
 			(t.k === 11 && b === 5 ? targets.length : s.pierce) +
 				aura.pierce +
 				(t.k === 10 && b === 5 ? 4 : 0) +
-				(b === 5 && t.k === 1 ? 4 : 0) +
-				(b === 5 && t.k === 0 && t.chain > 2 ? 2 : 0),
+				(b === 5 && t.k === 1 ? (t.active ? 12 : 4) : 0) +
+				(t.k === 0 && b >= 3 && t.chain >= (b === 3 ? 5 : 3) ? (b === 5 ? 2 : 1) : 0),
 		)
 		.entries()) {
 		if (e.dead) continue;
@@ -485,7 +489,18 @@ function attack(g: Game, t: Tower) {
 				event(g, e, "metal");
 			}
 		}
-		if (t.k === 0 && a === 5) e.mark = 100;
+		let impact = power;
+		if (t.k === 0) {
+			if (a === 5) e.mark = Math.max(e.mark, 100);
+			else if (!lane && a >= 3 && t.chain % (a === 3 ? 5 : 3) === 0)
+				e.mark = Math.max(e.mark, a === 3 ? 30 : 45);
+			if (c >= 4 && !e.armor && e.k < 10) e.slow = Math.max(e.slow, 8);
+			if (c === 5 && t.active && e.armor) impact *= 2;
+		}
+		if (t.k === 1) {
+			if (lane && b >= 3) impact *= b === 3 ? 1.1 : 1.2;
+			if (c >= 3 && e.armor && e.heat >= 10) impact *= c === 3 ? 1.2 : 1.4;
+		}
 		if (t.k === 1 && c === 5)
 			g.trails.push({ x: e.x, y: e.y, life: 90, id: t.id });
 		if (t.k === 2) {
@@ -503,7 +518,7 @@ function attack(g: Game, t: Tower) {
 			}
 		}
 		const old = g.work[t.k];
-		hit(g, t, e, power);
+		hit(g, t, e, impact);
 		if (helper && t.k < 12)
 			credit(g, helper, (g.work[t.k] - old) * (1 - 1 / boost));
 	}
@@ -616,8 +631,8 @@ export function combat(g: Game) {
 			const t = g.towers.find((z) => z.id === r.id);
 			if (t)
 				for (const e of g.enemies)
-					if ((visible(t, e) || linked(g, t)) && dist(r, e) < 3)
-						hit(g, t, e, 3);
+					if ((visible(t, e) || linked(g, t)) && dist(r, e) < (t.active ? 6 : 3))
+						hit(g, t, e, t.active ? 6 : 3);
 		}
 	g.enemies = g.enemies.filter((e) => !e.dead);
 }

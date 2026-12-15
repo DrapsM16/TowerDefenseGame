@@ -133,6 +133,9 @@ export function cast(g: Game, t: Tower, p = t.tiers.indexOf(5)) {
 	} else {
 		if (t.cd || t.tiers[p] !== 5) return false;
 		const cds: Record<number, number[]> = {
+			0: [45, 50, 60],
+			1: [60, 55, 65],
+			3: [60, 60, 75],
 			5: [75, 60, 90],
 			10: [50, 60, 75],
 			17: [45, 60, 55],
@@ -140,6 +143,24 @@ export function cast(g: Game, t: Tower, p = t.tiers.indexOf(5)) {
 			19: [75, 70, 90],
 		};
 		if (!cds[t.k]) return false;
+		if (t.k === 3) {
+			if (p === 1) return false; // Material Lab uses activate().
+			const units = p === 0
+				? Math.min(10, es.filter(e => !e.hacked && dist(e, t) <= range(t)).length)
+				: 2 * Math.min(6, g.towers.filter(q => q !== t && ready(q) && dist(q, t) <= range(t)).length);
+			if (!units) return false;
+			g.drop(t, units);
+		}
+		if (t.k === 0 && !p) {
+			const nearby = es.filter(e => !e.hacked && dist(e, t) <= range(t));
+			if (!nearby.length) return false;
+			for (const e of nearby) {
+				e.mark = Math.max(e.mark, 240);
+				e.scan = Math.max(e.scan, 240);
+			}
+		}
+		if (t.k === 0 || t.k === 1)
+			t.active = (t.k === 0 ? [8, 6, 8] : [5, 7, 6])[p] * 30;
 		t.cd = cds[t.k][p] * 30;
 		if (t.k === 5) {
 			t.active = [360, 240, 450][p];

@@ -56,7 +56,23 @@ try {
 	await click("x");
 	await click("buy18");
 	await map(73, 35);
+	const position = () => p.evaluate(() => {
+		const { x, y, nav } = state().towers[2];
+		return [x, y, nav];
+	});
+	const initial = await position();
+	const { width, height } = await p.locator("#view").boundingBox();
+	await p.mouse.down();
+	await p.mouse.move(width / 2 + 15 * Math.min(width / 124, height / 74), height / 2 - 18, { steps: 5 });
+	await p.mouse.up();
+	assert.deepEqual(await position(), initial);
 	await map(73, 35);
+	await p.getByLabel("Navigation").selectOption("Anchor");
+	await p.getByText("Set anchor", { exact: true }).click();
+	await map(75, 35);
+	const anchored = await position();
+	assert.equal(anchored[2], 2);
+	assert.ok(Math.abs(anchored[0] - 75) < 0.3);
 	await p.getByText("Submerge", { exact: true }).click();
 	await click("x");
 	assert.deepEqual(

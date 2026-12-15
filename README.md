@@ -8,7 +8,7 @@ Node 24. Run `npm ci`, then `npm run dev`. For production use `npm run build` an
 
 Run `npm run standalone` for a self-contained **artifacts/DrapsLabs-Defense.html**. Open it in desktop Chromium with WebGL 2 enabled. No server needed. Keep the file at a stable path and export your save before moving it. File storage behavior varies by browser. For a hosted build use the production instructions above. Offline hosting requires one successful online load and service worker installation.
 
-On the home floor the orange robot opens Play, the drafting console opens Blueprints, the pink dispenser opens Abilities and the service robot opens Settings. The camera stops drifting while pointing at a station. Enable reduced motion to keep the scene still. Resume returns to a saved run.
+On the home floor the orange robot opens Play, the drafting console opens Blueprints, the pink dispenser opens Abilities and the service robot opens Settings. The camera stops drifting while pointing at a station. Enable reduced motion to keep the scene still. Resume returns to a saved run. The workshop theme starts after a click or keypress. Adjust Music in Settings.
 
 Select Play and choose a map and wave difficulty. Glitch is the launch hero. Pick a machine in the right rail and click to place it. Orange pools support Polymer Submersibles. Hold Shift to snap. Escape cancels placement. Start waves with ▶ and use the multiplier for speed. Click a deployed tower to set targeting, purchase upgrades or sell. Selling returns 70% of the investment.
 
@@ -24,14 +24,14 @@ Each colour is a nested Benchy hull. Red is the core. Blue, green, yellow and pu
 
 | Machine | Cost | Controls |
 | --- | ---: | --- |
-| Riveter | 150 g | Multi-hit shots and piercing upgrades |
-| Laser Cutter | 300 g | Sustained pressure against plating |
+| Riveter | 150 g | Mark hulls for allies, accelerate sustained volleys or break plates |
+| Laser Cutter | 300 g | Build focus, split beams or leave burning trails |
 | Print Farm | 650 g | Drag the flag while selected or use Move rally flag. Choose a stance and targeting priority. |
-| Polymer Submersible | 375 g | Select Patrol, Intercept, Anchor or Escort. Add waypoints inside the pool. Drag to anchor. Submerge for sonar. |
+| Polymer Submersible | 375 g | Select Patrol, Intercept, Anchor or Escort. Add waypoints inside the pool. Choose Anchor, then Set anchor and click a valid spot in the same pool. Submerge for sonar. |
 | Extrusion Cannon | 325 g | Direct Feed near a pool. Tier 3 unlocks a stream, selectable materials or compressed shells. |
 | Grappler | 425 g | Set an upstream drop or leave targeting automatic. Repeated grabs have diminishing reach. |
 | LiDAR | 350 g | Choose detection, structural analysis or network buffs. |
-| Filament Recycler | 550 g | Hover over or tap dropped filament. |
+| Filament Recycler | 550 g | Hover over or tap drops. Scrap Press rewards crowds, Material Lab boosts allies and Bulk Delivery rewards dense placement. |
 
 
 Print Farm takes four times normal floor area. Bots retreat to repair and return to duty. Salvage scrap by hovering or tapping for two seconds of production credit. The five-second preparation window carries forward immediately when you start the next wave. Connect all three tier 5 Print Farms for Factory Override. Excess units melt down after ten more seconds.
@@ -61,3 +61,15 @@ Set CHROME to a Chromium executable and URL to the packaged HTML or local server
 Six factory maps, four wave difficulties, eight standard machines with 120 upgrade steps, 20 Glitch levels and a Collection Chute. Version 8 saves retain legacy machine IDs for imported profiles, including retired towers that are already on the floor. New purchases and Blueprints are limited to the active roster. Existing LiDAR, Grappler and Glitch progress uses the new rules.
 
 The animated workshop machines open Play, Blueprints, Abilities and Settings. Alpine Depot and Neon Harbor shorten the belt and restrict construction. Each map records a medal for each wave difficulty cleared.
+
+## Workshop tower decisions
+
+Each path retains its research, prices and crosspath limits. Tier 5 adds a button in the bottom-left tray. Cooldowns below are in game seconds.
+
+| Machine | First path | Second path | Third path |
+| --- | --- | --- | --- |
+| Riveter | Paint the Line reveals and marks nearby hulls for 8s (45s) | Rapid Reload doubles feed speed for 6s (50s) | Plate Punch doubles damage against plated targets for 8s (60s) |
+| Laser Cutter | Solar Flare gives full focus for 5s (60s) | Mirror Field adds eight targets for 7s (55s) | Flash Furnace doubles trail damage and radius for 6s (65s) |
+| Filament Recycler | Scrap Press drops 20 g per nearby enemy, up to 200 g (60s) | Material Lab doubles nearby damage for 8s and pays 2,000 g on its first two uses per wave (60s) | Bulk Delivery drops 40 g per nearby allied tower, up to 240 g (75s) |
+
+Scrap Press and Bulk Delivery require a valid nearby target. The Collection Chute handles their drops like normal filament. Select the Submersible hull to inspect it. To relocate it manually, choose Anchor, click Set anchor, then choose a clear location in the same pool. Other navigation modes still move automatically.

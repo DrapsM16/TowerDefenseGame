@@ -27,7 +27,7 @@ import { Vector3, Matrix } from "@babylonjs/core/Maths/math.vector";
 import { reading, description, research } from "./research";
 import { tutorials } from "./line";
 import { badge } from "./badges";
-import { music, sound, prefs } from "./audio";
+import { menuMusic, music, sound, prefs } from "./audio";
 import { save, load, encode, decode, slot, warning } from "./save";
 import { paths, details } from "./paths";
 import { activate, kinds } from "./combat";
@@ -648,43 +648,12 @@ const marker = document.createElement("div");
 marker.id = "dropMarker";
 marker.textContent = "⌖";
 el("hud").prepend(marker);
-let dragSub: Tower | undefined,
-	dragged = false;
-canvas.addEventListener("pointerdown", (e) => {
-	dragged = false;
-	dragSub = undefined;
-	if (e.button !== 0 || targeting || choice >= 0 || inspect || g.status) return;
-	const p = pointer(e);
-	dragSub = g.towers.find((t) => t.k === 18 && dist(p, t) < 2.6);
-	if (dragSub) canvas.setPointerCapture(e.pointerId);
-});
-canvas.onpointerup = canvas.onpointercancel = () => {
-	if (dragged) void save(g);
-	dragSub = undefined;
-};
 canvas.onpointermove = (e) => {
 	mouse = pointer(e);
-	const p = mouse,
-		t = dragSub;
-	if (
-		t &&
-		dist(t, p) > 0.4 &&
-		poolIndex(g, t) === poolIndex(g, p) &&
-		!terrain(p, g.map, 18) &&
-		!g.towers.some((q) => q !== t && dist(q, p) < 4.9)
-	) {
-		Object.assign(t, p);
-		t.nav = 2;
-		dragged = true;
-		if (pick === t && el("controls")) delete el("controls").dataset.key;
-	}
 };
 canvas.onpointerleave = () => (mouse = undefined);
 canvas.onclick = (e) => {
-	if (inspect || g.status || dragged) {
-		dragged = false;
-		return;
-	}
+	if (inspect || g.status) return;
 	const p = pointer(e);
 	if (targeting) {
 		const t = targeting,
@@ -709,7 +678,7 @@ canvas.onclick = (e) => {
 			) {
 				t.way = p;
 				t.reverse = false;
-				if (t.nav === 2) Object.assign(t, p);
+				if (t.nav === 2) Object.assign(t, p, { origin: { ...p } });
 				else {
 					t.nav = 0;
 					t.patrol ??= [t.origin ?? { x: t.x, y: t.y }];
@@ -717,6 +686,7 @@ canvas.onclick = (e) => {
 					t.wp = t.patrol.length - 1;
 				}
 				select(t);
+				void save(g);
 			}
 			return;
 		}
@@ -1010,7 +980,13 @@ function controls(t: Tower) {
 									: ""
 							}`
 						: "";
-	label("readout", text);
+	const path = t.tiers.indexOf(5);
+	const status = path >= 0 && skills[t.k] && [0, 1, 3].includes(t.k)
+		? `${skills[t.k][path]} · ${t.active ? Math.ceil(t.active / 30) + "s active" : t.cd ? Math.ceil(t.cd / 30) + "s cooldown" : "Ready"}` : "";
+	const live = t.k === 3 ? `${t.chain} waves · ${(g.bins[t.id]?.count ?? 0) * 20} g to collect`
+		: t.k === 0 ? `${t.chain} consecutive volleys`
+		: t.k === 1 ? `${t.chain} hits on current target` : text;
+	label("readout", [live, status].filter(Boolean).join(" · "));
 }
 function abilities() {
 	const list: {
@@ -1335,6 +1311,8 @@ else enter();
 sessionStorage.removeItem("retry");
 engine.runRenderLoop(() => {
 	if (!lobby.hidden) {
+		menuMusic();
+		lobby.querySelector(".brand")?.classList.toggle("still", prefs.motion);
 		if (!prefsDialog.open && !reading()) showroom?.frame();
 		return;
 	}

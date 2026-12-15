@@ -13,23 +13,6 @@
 	text-align: center;
 	margin: 4vh auto;
 }
-.brand {
-	font: 1000 clamp(36px, min(8vw, 11vh), 108px) / 0.95 system-ui;
-	letter-spacing: -0.055em;
-	transform: skew(-7deg);
-	text-shadow:
-		0 0.065em #10273e,
-		0 0.12em #061325;
-	margin-bottom: 6vh;
-}
-.brand span {
-	color: #6affda;
-}
-.brand b {
-	color: #ffb039;
-	letter-spacing: 0.045em;
-	font-weight: 1000;
-}
 .maps,
 .levels {
 	display: grid;

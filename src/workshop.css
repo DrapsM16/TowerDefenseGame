@@ -14,11 +14,28 @@ body.atHome #view {
 }
 .factoryHome .brand {
 	position: absolute;
-	top: 6%;
-	width: 100%;
+	top: 5%;
+	left: 50%;
+	width: min(44vw, 64vh, 720px);
 	margin: 0;
-	font-size: clamp(26px, min(6.7vw, 10vh), 106px);
-	pointer-events: none;
+	transform: translateX(-50%) skewX(-6deg);
+	filter: drop-shadow(0 5px 0 #071827) drop-shadow(0 7px 5px #06101dc4);
+	transition: transform .2s, filter .2s;
+}
+.brand svg { display: block; width: 100%; overflow: visible; }
+.brand #lettering {
+	stroke: #071827;
+	stroke-width: 6;
+	paint-order: stroke fill;
+	stroke-linejoin: round;
+}
+.factoryHome .brand:hover {
+	filter: drop-shadow(0 7px 0 #071827) drop-shadow(0 6px 12px #20dfbf85);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.factoryHome .brand:not(.still):hover {
+		transform: translate(-50%, -3px) skewX(-6deg) scale(1.045);
+	}
 }
 .factoryHome .balance {
 	position: absolute;
@@ -89,7 +106,7 @@ body.atHome #view {
 @media (max-aspect-ratio: 115 / 100) {
 	.factoryHome .brand {
 		top: 6.5%;
-		font-size: min(10vw, 7vh);
+		width: min(78vw, 59vh);
 	}
 	.factoryHome .balance {
 		top: 1%;
