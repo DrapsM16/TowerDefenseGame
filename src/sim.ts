@@ -1,5 +1,7 @@
+import {combat,enemy,type Enemy,type Fx} from "./combat"
 import {fits,type Point} from "./map"; import {tower,type Tower,cost} from "./towers"
 export class Game {
+xp=[0,0,0,0];enemies:Enemy[]=[];fx:Fx[]=[];trails:(Point&{life:number,id:number})[]=[];spawn(k:number,d=0){const e=enemy(k,++this.id,this.wave,d);this.enemies.push(e);return e}
  queue(t:Tower,path:number,price:number){if(t.left||!this.towers.includes(t)||price>this.cash)return false
  t.path=path;t.price=price;this.cash-=price;t.duration=t.left=this.running?[15,23,30,45,90][t.tiers[path]]:0
  if(!t.left)this.finish(t);return true}
@@ -12,7 +14,7 @@ export class Game {
  play(){this.running=true;this.paused=false}
  tick=0; seed=42; paused=true; speed=1
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296}
- step(){this.tick++;for(const t of this.towers)if(t.left&&!--t.left)this.finish(t)}
+ step(){this.tick++;for(const t of this.towers)if(t.left&&!--t.left)this.finish(t);combat(this)}
  hash(){let h=0;for(const c of JSON.stringify(this)) h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
 }
 export class Clock {

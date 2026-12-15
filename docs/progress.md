@@ -3,3 +3,4 @@
 - 2. Model the Workbench and inspection camera. Verified two viewport captures and 50 legal positions. Next add controls.
 - 3. Add selectable machines, HUD, Shift snap, targeting, placement validation and sale. Tested Chromium placement, pause and inspection.
 - 4. Animate parallel prints, upgrades and cancellation. Tests cover fixed duration, pause and single refund.
+- 5. Add targeting, layered prints, status effects, robots and bosses. Test leak, resistance, split, detection and healing.

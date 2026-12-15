@@ -1,3 +1,4 @@
+import {foes} from "./foes"
 import {Engine} from '@babylonjs/core/Engines/engine'
 import {Scene} from '@babylonjs/core/scene'
 import {art,colors} from './art'
@@ -8,6 +9,7 @@ import {dist,type Point} from './map'
 import './style.css'
 const el=(id:string)=>document.getElementById(id)!
 const canvas=document.querySelector('canvas')!,engine=new Engine(canvas,true),scene=new Scene(engine),world=art(scene)
+const renderFoes=foes(world)
 let g=new Game(),clock=new Clock(),draw=models(world),choice=-1,pick:Tower|undefined,mouse:Point|undefined,inspect=false,prior=true
 function restart(){g=new Game();clock=new Clock();location.reload()}
 const btn=(id:string,title:string,txt:string)=>'<button id="'+id+'" title="'+title+'" aria-label="'+title+'">'+txt+'</button>'
@@ -45,4 +47,4 @@ label('note',choice>=0?(mouse&&g.reason(mouse,choice)||'Click to print • Shift
 if(pick)label('sell',pick.left?'Cancel print +'+pick.price+' g':'Sell • '+Math.floor(pick.spent*.7)+' g');if(pick)label('stats',Math.round(pick.damage)+' DMG • '+pick.kills+' recycled • '+Math.floor(pick.xp)+' XP')
 }
 Object.assign(window,{state:()=>g})
-engine.runRenderLoop(()=>{clock.advance(g,Math.min(engine.getDeltaTime(),250));world.move(g.tick/30);draw(g.towers,choice>=0&&mouse?tower(mouse,choice,-1):pick,!mouse||!g.reason(mouse,choice),choice>=0);hud();scene.render()})
+engine.runRenderLoop(()=>{clock.advance(g,Math.min(engine.getDeltaTime(),250));world.move(g.tick/30);draw(g.towers,choice>=0&&mouse?tower(mouse,choice,-1):pick,!mouse||!g.reason(mouse,choice),choice>=0);renderFoes(g);hud();scene.render()})
