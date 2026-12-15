@@ -1,11 +1,5 @@
 # DrapsLabs Defense
 
-*Print. Upgrade. Defend.*
+Browser tower defense on a miniature print line. [Design and gates](BUILD.md) · [Workbench concept](docs/workbench.png) · [Progress](docs/progress.md)
 
-A browser tower defense game set in a miniature print factory. Print machines beside the conveyor and keep defective prints and rogue maintenance robots out of shipping.
-
-**Status** · Design and planning. No playable build yet.
-
-Start with the [Codex build prompt and milestone checks](BUILD.md). The approved concept sets the visual direction. The economy and wave settings in the brief take precedence over sample HUD numbers.
-
-![The Workbench gameplay concept](docs/workbench.png)
+Node 24. Run `npm ci`, then `npm run dev`. For production use `npm run build` and serve dist over HTTPS or localhost with `npm run preview`. Use `npm test`, `npm run lint` and `npm run typecheck`. With the development server running, set CHROME to your Chromium executable and run `npm run smoke`. Override URL for preview. Browser evidence goes to artifacts/.
