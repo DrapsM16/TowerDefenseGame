@@ -1,3 +1,4 @@
+import { badge } from "./badges";
 import { music, sound, prefs } from "./audio";
 import { save, load, encode, decode, slot, warning } from "./save";
 import { paths, details } from "./paths";
@@ -106,6 +107,7 @@ function select(t: Tower) {
 	panel.innerHTML =
 		'<div class="row"><h2 class="grow">' +
 		names[t.k] +
+		' <strong id="build"></strong>' +
 		"</h2>" +
 		btn("x", "Close", "×") +
 		'</div><small id="stats"></small><select id="target">' +
@@ -335,6 +337,7 @@ function label(id: string, v: string | number) {
 	if (el(id).textContent !== String(v)) el(id).textContent = String(v);
 }
 function upgrades(t: Tower) {
+	label("build", t.tiers.join("-"));
 	label(
 		"stats",
 		Math.round(t.damage) +
@@ -350,15 +353,16 @@ function upgrades(t: Tower) {
 			path = paths[t.k][i];
 		const msg = g.lock(t, i),
 			s =
-				"<strong>" +
-				n +
-				"/5</strong> " +
+				badge(t.k, i, Math.min(5, n + 1)) +
+				"<div><strong>" +
+				(n === 5 ? "MAX " : `T${n + 1}`) +
+				"</strong> " +
 				path[Math.min(n, 4)] +
 				"<small>" +
 				details(t, i) +
 				" • " +
 				(n === 5 ? "MAX" : msg || `${g.price(t, i)} g`) +
-				"</small>";
+				"</small></div>";
 		if (b.dataset.last !== s) {
 			b.innerHTML = s;
 			b.dataset.last = s;

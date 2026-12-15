@@ -1,3 +1,4 @@
+import { accents } from "./badges";
 import "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { prefs } from "./audio";
@@ -53,37 +54,90 @@ export function models(w: ReturnType<typeof art>) {
 				box(white, 0, y, 2, 0.25, 0.7, 0.1, head);
 			}
 		}
-		for (let j = 0; j < 3; j++)
-			for (let i = 0; i < t.tiers[j]; i++) {
-				const a = j * 2.09 + i * 0.32;
-				box(
-					i === 4 ? gold : [white, metal, c][j],
-					1.85 * Math.sin(a),
-					1.85 * Math.cos(a),
-					1.5 + i * 0.2,
-					0.46,
-					0.46,
-					1 + i * 0.4,
+		const [reach, rate, power] = t.tiers;
+		const [a, b, d] = accents;
+		// A scanner or recovery dish grows behind the turret.
+		if (reach) {
+			const r = 0.59 + 0.12 * reach;
+			box(ink, -1.7, 0, 2.1, 1.9, 1, 1, head);
+			disk(a, -2, 0, 2.87, r, 0.58, head);
+			disk(ink, -2, 0, 3.2, r * 0.7, 0.22, head);
+			if (reach >= 2) disk(white, -2, 0, 3.42, 0.27, 0.32, head);
+			if (reach >= 3)
+				for (const s of [-1, 1])
+					box(a, -1.9, s * 1.16, 2.55, 0.47, 1.1, 0.45, head).rotation.y =
+						s * 0.52;
+			if (reach >= 4) box(white, -2.75, 0, 3.1, 0.45, 2.45, 0.38, head);
+			if (reach === 5)
+				for (const s of [-1, 1])
+					box(gold, -2.7, s * 1.28, 3.1, 1.35, 0.5, 0.52, head);
+		}
+		// Auxiliary feeds, diode banks, jet pods or lab flasks.
+		if (rate)
+			for (const s of [-1, 1]) {
+				const y = s * (1.48 + rate * 0.08);
+				box(ink, 0.25, y, 1.08, 2.25, 0.83, 1.16, head);
+				box(b, 0.25, y, 1.74, 1.96, 0.65, 0.31, head);
+				if (rate >= 2)
+					disk(
+						t.k === 3 ? b : white,
+						1.24,
+						y,
+						1.36,
+						0.49,
+						1.46,
+						head,
+						10,
+					).rotation.z = t.k === 3 ? 0 : Math.PI / 2;
+				if (rate >= 3)
+					disk(b, 1.96, y, 1.36, 0.39, 0.65, head, 10).rotation.z = Math.PI / 2;
+				if (rate >= 4) box(c, -0.7, y, 2.14, 0.8, 1.03, 0.78, head);
+				if (rate === 5)
+					disk(gold, 2.45, y, 1.36, 0.54, 0.54, head, 10).rotation.z =
+						Math.PI / 2;
+			}
+		// Impact sleeve, heater, solvent reservoir or freight crate.
+		if (power) {
+			if (t.k < 2) {
+				const x = 2.22 + power * 0.11;
+				disk(d, x, 0, 0.65, 0.76 + power * 0.09, 1.3, head, 12).rotation.z =
+					Math.PI / 2;
+				disk(
+					ink,
+					x + 0.79,
+					0,
+					0.65,
+					0.69 + power * 0.085,
+					0.36,
 					head,
-				);
-			}
-		if (t.tiers.includes(5)) {
-			const cap = t.tiers.indexOf(5);
-			if (cap === 0) {
-				disk(ink, -1.4, 0, 2.2, 0.65, 0.9, head);
-				disk(gold, -1.4, 0, 2.72, 0.52, 0.19, head);
-			} else if (cap === 2) {
-				for (const s of [-1, 1])
-					box(gold, 0, 1.48 * s, 1.3, 3.3, 0.56, 1.5, head);
+					12,
+				).rotation.z = Math.PI / 2;
+				if (power >= 2)
+					disk(
+						t.k === 1 ? "ff3915" : white,
+						x + 1.12,
+						0,
+						0.65,
+						0.6,
+						0.43,
+						head,
+						12,
+					).rotation.z = Math.PI / 2;
 			} else {
-				for (const s of [-1, 1])
-					disk(metal, -1.4, s * 1.2, 1.95, 0.62, 1.3, head);
+				box(d, 1.55, 0, 2, 1.3, 1.45 + 0.3 * power, 1.6, head);
+				if (power >= 2)
+					box(white, 1.55, 0, 2.87, 0.4, 1.45 + 0.3 * power, 0.22, head);
 			}
-			disk(gold, 0, 0, 0.81, 2.26, 0.12, p);
-			head.scaling.setAll(1.18);
-			if (t.tiers[1] === 5 && t.k < 2)
-				for (const s of [-1, 1])
-					box(c, 1.65, s * 1.15, 0.9, 2.3, 0.55, 0.6, head);
+			if (power >= 3)
+				for (const s of [-1, 1]) {
+					box(d, 0.1, 1.38 * s, 2.32, 1.65, 0.6, 0.74, head);
+					if (power >= 4) box(ink, 0.1, 1.38 * s, 2.78, 0.6, 0.64, 0.28, head);
+					if (power === 5) box(gold, 1.2, s * 1.45, 2.5, 1, 1, 0.9, head);
+				}
+		}
+		if (t.tiers.includes(5)) {
+			disk(gold, 0, 0, 0.81, 2.32, 0.12, p);
+			head.scaling.setAll(1.12);
 		}
 		if (t.id > 0)
 			for (const m of p.getChildMeshes()) {

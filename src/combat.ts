@@ -49,7 +49,14 @@ export function enemy(k: number, id: number, w: number, d = 0) {
 	};
 }
 export type Enemy = ReturnType<typeof enemy>;
-export type Fx = { a: Point; b: Point; k: number; life: number };
+export type Fx = {
+	a: Point;
+	b: Point;
+	k: number;
+	life: number;
+	tiers?: number[];
+	lane?: number;
+};
 export const ready = (t: Tower) => !t.left || t.path >= 0;
 function earn(g: Game, t: Tower, n: number) {
 	t.xp += n;
@@ -174,6 +181,8 @@ function attack(g: Game, t: Tower) {
 			b: { x: e.x, y: e.y },
 			k: t.k,
 			life: 6,
+			tiers: [a, b, c],
+			lane: t.k === 0 ? t.chain : targets.indexOf(e),
 		});
 		if (t.k === 0 && a === 5) e.mark = 100;
 		if (t.k === 1 && c === 5)

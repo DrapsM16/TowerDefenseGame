@@ -93,17 +93,111 @@ export function foes(w: ReturnType<typeof art>) {
 			u.shell.setEnabled(!!e.armor || e.mark > 0 || e.warning > 0);
 		}
 		let i = 0;
-		for (const f of g.fx) {
+		function stroke(
+			x: number,
+			y: number,
+			h: number,
+			len: number,
+			width: number,
+			angle: number,
+			color: string,
+		) {
 			rays[i] ??= box(white, 0, 0, 0, 1, 1, 1);
-			const m = rays[i];
-			i++;
+			const m = rays[i++];
 			m.setEnabled(true);
+			m.position.set(x, h, -y);
+			m.scaling.set(len, 0.15, width);
+			m.rotation.y = angle;
+			m.material = w.mat(color);
+		}
+		for (const f of g.fx) {
+			const [a, b, c] = f.tiers ?? [0, 0, 0];
 			const dx = f.b.x - f.a.x,
-				dy = f.b.y - f.a.y;
-			m.position.set(f.a.x + dx / 2, 2, -f.a.y - dy / 2);
-			m.scaling.set(Math.hypot(dx, dy), 0.12, [0.14, 0.23, 0.39][f.k]);
-			m.rotation.y = Math.atan2(dy, dx);
-			m.material = w.mat([gold, "13ffff", "cefbff"][f.k]);
+				dy = f.b.y - f.a.y,
+				d = Math.hypot(dx, dy) || 0.01,
+				angle = Math.atan2(dy, dx);
+			const start = Math.min(3, d * 0.5),
+				flight = prefs.motion ? 0.8 : 1 - (f.life - 1) / 6;
+			const mark = (
+				s: number,
+				offset: number,
+				len: number,
+				width: number,
+				col: string,
+				tilt = 0,
+				h = 2.6,
+			) =>
+				stroke(
+					f.a.x + (dx * s - dy * offset) / d,
+					f.a.y + (dy * s + dx * offset) / d,
+					h,
+					len,
+					width,
+					angle + tilt,
+					col,
+				);
+			const pos = start + (d - start) * flight;
+			if (f.k === 0) {
+				const size = 0.84 + c * 0.29;
+				const rail = b >= 2 ? ((f.lane ?? 0) % 2 ? 1 : -1) : 0;
+				const offset = rail * (1 - flight) * 1.35;
+				if (a) mark(pos - 1, offset, 1 + a * 0.49, 0.14 + a * 0.04, "55edff");
+				mark(pos, offset, size + 0.28, 0.54 + c * 0.11, ink);
+				mark(pos, offset, size, 0.37 + c * 0.1, c ? "ff851a" : gold, 0, 2.78);
+				if (b) mark(pos - 0.48, offset, 0.27, 0.55, "cf9bff", 0, 2.9);
+				if (c >= 3) mark(pos + size * 0.45, offset, 0.5, 0.58, white, 0, 2.98);
+			} else if (f.k === 1) {
+				const col =
+					c >= 3
+						? "ff5126"
+						: c
+							? "ffad42"
+							: b === 5
+								? ["2bf8ff", "ec86ff", "92ff52", "ffde50"][(f.lane ?? 0) % 4]
+								: a >= 3
+									? "fff162"
+									: "16ecff";
+				const thickness = 0.33 + 0.07 * c + 0.035 * a;
+				mark((d + start) / 2, 0, d - start, thickness, col);
+				mark((d + start) / 2, 0, d - start, 0.11 + 0.025 * a, white, 0, 2.8);
+				if (b)
+					for (let j = 0; j < Math.min(3, b); j++)
+						mark(
+							start + ((flight + j / 3) % 1) * (d - start),
+							0,
+							0.54,
+							0.86,
+							"e7aeff",
+							0,
+							2.92,
+						);
+			} else {
+				for (let j = 0; j < 3 + Math.min(2, b); j++) {
+					const v = (flight + j * 0.21) % 1,
+						s = start + (d - start) * v,
+						o = (j % 2 ? 1 : -1) * v * (0.65 + 0.15 * b);
+					mark(
+						s,
+						o,
+						0.55 + a * 0.15,
+						0.4 + c * 0.06,
+						c >= 2 ? "bdff39" : "8ceaff",
+						0.7,
+					);
+					if (b >= 3 || a >= 3) mark(s, o, 1, 0.22, white, -0.84, 2.83);
+				}
+			}
+			if (f.life <= 2 || f.k === 1)
+				for (const tilt of [0.78, -0.78])
+					mark(
+						d,
+						0,
+						0.87 + c * 0.23,
+						0.23,
+						f.k === 0 ? gold : white,
+						tilt,
+						3.14,
+					);
 		}
 		for (const f of g.trails) {
 			rays[i] ??= box(white, 0, 0, 0, 1, 1, 1);

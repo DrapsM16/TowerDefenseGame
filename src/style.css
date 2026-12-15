@@ -201,3 +201,22 @@ article input {
 	gap: 4px;
 	flex-wrap: wrap;
 }
+#panel #paths button {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 7px;
+}
+#paths svg {
+	flex: none;
+	background: #0c1c34;
+	border-radius: 7px;
+	padding: 3px;
+}
+#panel #paths button small {
+	margin-top: 3px;
+}
+#build {
+	white-space: nowrap;
+	font-size: 0.78em;
+}
