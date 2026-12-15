@@ -38,7 +38,10 @@ try {
 	await p.click("#eye");
 	await p.keyboard.press("Escape");
 	await p.setViewportSize({ width: 1920, height: 1080 });
-	await p.waitForFunction(() => document.querySelector("canvas").width > 1700);
+	await p.waitForFunction(() => {
+		const canvas = document.querySelector("canvas");
+		return canvas.clientWidth >= 1600 && canvas.width === canvas.clientWidth;
+	});
 	await p.screenshot({ path: "artifacts/wide.png" });
 	await p.setViewportSize({ width: 800, height: 500 });
 	await p.click("#settings");
