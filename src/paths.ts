@@ -1,3 +1,4 @@
+import { yieldCount } from "./towers";
 import type { Tower } from "./towers";
 export const paths = [
 	[
@@ -85,7 +86,7 @@ export const paths = [
 			"Reclaim",
 			"Refinery",
 			"Closed Loop",
-			"Recover 3 g per nearby kill",
+			"One poop per 10 nearby shells • max 6 bonus per wave",
 		],
 		[
 			"Inspection Module",
@@ -93,7 +94,7 @@ export const paths = [
 			"Machine vision",
 			"Permanent ID",
 			"Material Lab",
-			"Active • double nearby damage for 8s",
+			"Extra poop every 3s (max 8) • double damage active for 8s",
 		],
 		[
 			"Bulk feed",
@@ -101,7 +102,7 @@ export const paths = [
 			"Exchange",
 			"Freight",
 			"Supply Chain",
-			"20% off nearby builds and upgrades",
+			"Extra poop per nearby machine (max 8) • 20% discount",
 		],
 	],
 	[
@@ -189,7 +190,7 @@ export const paths = [
 			"Feed rack",
 			"Bulk loader",
 			"Assembly Line",
-			"Earn 3 extra grams per nearby machine per cycle",
+			"Earn 3 extra grams per nearby machine (max 8) per cycle",
 		],
 		[
 			"Motor",
@@ -208,6 +209,58 @@ export const paths = [
 			"Raise the base wave bonus from 12 to 150 g",
 		],
 	],
+	[
+		[
+			"Intake",
+			"Heat sensor",
+			"High reach",
+			"Pressure riser",
+			"Heat Signature",
+			"Mark hits for 50% more damage",
+		],
+		[
+			"Piston",
+			"Twin screw",
+			"Recirculate",
+			"Fast flow",
+			"Tar Surge",
+			"Slow every hull struck",
+		],
+		[
+			"Hot tip",
+			"Alloy cup",
+			"Dense melt",
+			"Heat bloom",
+			"Slag Breaker",
+			"Apply maximum plate corrosion",
+		],
+	],
+	[
+		[
+			"Long mast",
+			"Antenna",
+			"Repeater",
+			"High gain",
+			"Trace Network",
+			"Allied hits permanently identify clear hulls",
+		],
+		[
+			"Sync clock",
+			"Parallel bus",
+			"Fast link",
+			"Overclock",
+			"Surge Router",
+			"Every fifth allied volley deals double damage",
+		],
+		[
+			"Plate scan",
+			"Flaw map",
+			"Fault link",
+			"Deep scan",
+			"Shared Fracture",
+			"All linked attacks deal 60% more damage",
+		],
+	],
 ];
 export const unlock = [100, 350, 1250, 4500, 15000];
 export function allowed(t: Tower, p: number) {
@@ -221,6 +274,32 @@ export function allowed(t: Tower, p: number) {
 }
 export function details(t: Tower, p: number) {
 	const n = t.tiers[p];
+	if (t.k === 9 && n < 4)
+		return [
+			"Extend shared detection & plate penetration",
+			"Increase linked fire rate by 9%",
+			"Increase linked armour multiplier by 0.5",
+		][p];
+	if (t.k === 8 && n < 4)
+		return [
+			n === 1 ? "Detect clear PETG" : "Increase molten jet reach",
+			"Faster pump and more targets",
+			"Increase impact and plate heating",
+		][p];
+	if (t.k === 3 && n < 4)
+		return [
+			n === 3
+				? "Four more poops per wave and longer reach"
+				: "One more poop per wave and longer reach",
+			"Faster drops • " +
+				[
+					"reveal clear + cloak",
+					"12% ally boost",
+					"18% ally boost",
+					"permanent ID",
+				][n],
+			n === 3 ? "Four more poops per wave" : "One more poop per wave",
+		][p];
 	if (t.k >= 4 && n < 4)
 		return (
 			[
@@ -246,29 +325,67 @@ export function details(t: Tower, p: number) {
 				],
 			][t.k - 4][p] +
 			(n === 1 && p === 0 && (t.k === 4 || t.k === 6)
-				? " • Detect clear PETG"
+				? " • Detect clear + cloak"
 				: "")
 		);
-	if (n === 1 && p === 0 && t.k !== 3) return "Detect clear PETG in range";
-	if (t.k === 3 && p === 1 && n < 4)
-		return [
-			"Shared scanning • 3s memory",
-			"Faster cycles and +12% team damage",
-			"Faster cycles and +18% team damage",
-			"Permanently identify clear hulls",
-		][n];
-	if (p === 2 && n === 2 && t.k === 0) return "Triple damage to plating";
+	if (n === 1 && p === 0 && t.k !== 3)
+		return "Detect clear PETG and cloaked Benchys";
+	if (p === 2 && n === 2 && t.k === 0)
+		return "Armour piercing • 3× damage to plates";
 	if (p === 2 && n === 1 && t.k === 2)
-		return "Corrode plates and delay reprinting";
-	return n >= 4
-		? paths[t.k][p][5]
-		: t.k === 3
-			? [
-					"Increase output & radius",
-					"Faster income + nearby damage",
-					"Increase output",
-				][p]
-			: ["Range, detection at 2 & power", "Faster firing", "Increase damage"][
-					p
-				];
+		return "Corrode plates and delay self-repair";
+	if (n >= 4) return paths[t.k][p][5];
+	if (p === 0)
+		return n === 0
+			? "Longer range • detection at tier 2"
+			: "Longer range and higher damage";
+	if (p === 1)
+		return t.k === 2 && n === 2
+			? "Freeze every third hit on one target"
+			: "Faster attacks and more targets";
+	return t.k === 1
+		? "More damage and faster plate heating"
+		: "Increase impact damage";
+}
+export function capability(t: Tower, hub = false) {
+	const [a, b, c] = t.tiers,
+		k = t.k;
+	if (k === 9)
+		return `Allies in range • Clear + cloak detection · Armour damage ×${2 + c * 0.5}`;
+	if (k === 3)
+		return `${yieldCount(t)} × 20 g per wave • ${b >= 4 ? "Permanent shared detection" : b ? "Shared clear + cloak detection for 3s" : "No detection"} · No attack`;
+	if (k === 7) return "Income only · No detection or armour damage";
+	if (k === 5)
+		return (
+			"Reveals clear + cloaked targets · " +
+			(c === 5 ? "Corrodes armour" : "No direct armour damage")
+		);
+	const detect =
+		a >= 2
+			? "Detects clear + cloak"
+			: hub
+				? "Hub detects clear + cloak"
+				: "Cannot detect clear or cloak";
+	const plate =
+		k === 0
+			? c >= 3
+				? "Armour piercing ×3"
+				: "Reduced armour damage ×0.5"
+			: k === 1 || k === 8
+				? "Heats armour on hit"
+				: k === 6 || (k === 2 && c >= 2)
+					? c === 5
+						? "Strips all armour"
+						: "Corrodes armour"
+					: "Reduced armour damage ×0.7";
+	return [
+		detect,
+		plate,
+		hub ? "Hub boosts armour damage" : "",
+		k === 2 || k === 4 || (k === 6 && b === 5)
+			? "Pauses repair while slowed"
+			: "",
+	]
+		.filter(Boolean)
+		.join(" · ");
 }

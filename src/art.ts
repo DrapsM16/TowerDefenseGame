@@ -8,7 +8,7 @@ import { Vector3, Matrix } from "@babylonjs/core/Maths/math.vector";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import type { Scene } from "@babylonjs/core/scene";
-import { at, length } from "./map";
+import { at as sample, maps } from "./map";
 export const ink = "203249",
 	metal = "617699",
 	white = "f1f7ed",
@@ -22,8 +22,18 @@ export const ink = "203249",
 		"23e8cf",
 		"717bff",
 		"ffc434",
+		"ff563c",
+		"62f4a9",
+		"ee73cf",
+		"6ce9ff",
+		"ff7538",
+		"c881ff",
+		"40e4ff",
 	];
-export function art(scene: Scene, miniature = false) {
+export function art(scene: Scene, miniature = false, map = 0) {
+	const layout = maps[map],
+		length = (layout.route.length - 1) / 4,
+		at = (d: number) => sample(d, map);
 	const engine = scene.getEngine(),
 		canvas = engine.getRenderingCanvas() as HTMLCanvasElement;
 	const mats = new Map<string, StandardMaterial>();
@@ -155,7 +165,7 @@ export function art(scene: Scene, miniature = false) {
 		}
 	};
 	canvas.onpointerup = canvas.onpointercancel = () => (drag = false);
-	canvas.addEventListener("pointermove", (e) => {
+	const pan = (e: PointerEvent) => {
 		if (!drag) return;
 		if (inspect && !e.button && e.buttons === 1) {
 			yaw += e.movementX * 0.008;
@@ -166,7 +176,11 @@ export function art(scene: Scene, miniature = false) {
 			cy = Math.max(0, Math.min(74, cy - e.movementY * k));
 		}
 		resize();
-	});
+	};
+	canvas.addEventListener("pointermove", pan);
+	scene.onDisposeObservable.add(() =>
+		canvas.removeEventListener("pointermove", pan),
+	);
 	function point(e: MouseEvent) {
 		const ray = scene.createPickingRay(
 			e.offsetX,
@@ -197,7 +211,7 @@ export function art(scene: Scene, miniature = false) {
 	for (let i = 0; i < 12; i++)
 		for (let j = 0; j < 8; j++)
 			box(
-				["73b8b2", "78bbb4", "76b9b3"][(i * 5 + j * j) % 3],
+				layout.floor[(i * 5 + j * j) % 3],
 				5 + i * 10,
 				4.625 + j * 9.25,
 				-0.3,
@@ -308,7 +322,37 @@ export function art(scene: Scene, miniature = false) {
 			if (list.length > 1) Mesh.MergeMeshes(list, true, true);
 		}
 	}
+	for (const [x, y, r] of layout.pools) {
+		disk(ink, x, y, 0.09, r + 0.52, 0.18, undefined, 48);
+		disk(metal, x, y, 0.19, r + 0.29, 0.09, undefined, 48);
+		disk("ff4a12", x, y, 0.27, r, 0.09, undefined, 48);
+		disk("ff9024", x, y, 0.325, r * 0.84, 0.035, undefined, 48);
+		for (let i = 0; i < 12; i++) {
+			const a = (i * Math.PI) / 6;
+			box(
+				i % 2 ? gold : ink,
+				x + (r + 0.27) * Math.cos(a),
+				y + (r + 0.27) * Math.sin(a),
+				0.25,
+				0.47,
+				1.05,
+				0.09,
+			).rotation.y = a;
+		}
+	}
 	merge(scene.meshes.slice() as Mesh[]);
+	const bubbles = layout.pools.flatMap(([x, y, r]) =>
+		Array.from({ length: 10 }, (_, i) =>
+			disk(
+				i % 2 ? "ffe060" : "ff6024",
+				x + r * (0.3 + 0.06 * i) * Math.cos(i * 2.4),
+				y + r * (0.3 + 0.06 * i) * Math.sin(i * 2.4),
+				0.39,
+				0.18 + i * 0.049,
+				0.09,
+			),
+		),
+	);
 	const arrows = Array.from({ length: Math.floor(length / 10) }, () => {
 		const g = group();
 		for (const s of [-1, 1])
@@ -360,6 +404,9 @@ export function art(scene: Scene, miniature = false) {
 		return disk("25edff", 19, y, 1.95, 0.78, 0.76);
 	});
 	function move(t: number, active = false) {
+		bubbles.forEach((m, i) => {
+			m.scaling.setAll(0.65 + 0.42 * Math.sin(t * 3 + i * 7));
+		});
 		for (const fan of fans) fan.rotation.y = t * 3;
 		ice.material = mat(active ? "33dafa.48" : "008eb5.13");
 		ring.rotation.y = active ? t * 0.42 : 0;

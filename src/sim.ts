@@ -1,4 +1,4 @@
-import { names } from "./towers";
+import { names, heroLevel, yieldCount } from "./towers";
 import { allowed, unlock } from "./paths";
 import { dist } from "./map";
 import { range } from "./towers";
@@ -6,9 +6,108 @@ import { groups } from "./line";
 import type { Event } from "./combat";
 import { kinds } from "./combat";
 import { combat, enemy, type Enemy, type Fx } from "./combat";
-import { fits, type Point } from "./map";
+import { fits, terrain, type Point } from "./map";
 import { tower, type Tower, cost } from "./towers";
+export const powers = [
+	{
+		name: "Collection Chute",
+		price: 50,
+		range: 18,
+		description:
+			"Automatically collects filament from Recyclers within 18 units.",
+	},
+	{
+		name: "Frost Vent",
+		price: 75,
+		range: 14,
+		description:
+			"Every 6 seconds, slows nearby Benchys for 3 seconds and pauses repairs.",
+	},
+];
 export class Game {
+	onMachine?(k: number, tiers: number[]): void;
+	hero = 0;
+	get champion() {
+		return this.towers.find((t) => t.k >= 12);
+	}
+	recruit(p: Point) {
+		const k = 12 + this.hero;
+		if (this.status || this.reason(p, k)) return false;
+		const t = tower(p, k, ++this.id);
+		t.spent = 300;
+		this.cash -= 300;
+		if (this.running) {
+			t.price = 300;
+			t.left = t.duration = 45;
+		}
+		this.towers.push(t);
+		return true;
+	}
+	special() {
+		const t = this.champion;
+		if (
+			!t ||
+			t.left ||
+			t.cd ||
+			heroLevel(t) < 3 ||
+			!this.running ||
+			this.paused ||
+			this.status
+		)
+			return false;
+		if (t.k === 12) t.active = 180;
+		else
+			for (const e of this.enemies)
+				if (t.k === 13) {
+					e.identified = true;
+					e.mark = 240;
+				} else e.freeze = Math.max(e.freeze, e.k >= 10 ? 21 : 60);
+		t.cd = 900;
+		this.onMachine?.(t.k, [5, 5, 5]);
+		return true;
+	}
+	credits = 0;
+	inventory = [2, 0];
+	fixtures: (Point & { id: number; kind: number })[] = [];
+	get prize() {
+		return this.sandbox ? 0 : [50, 75, 100, 125][this.target / 20 - 2];
+	}
+	purchase(i: number) {
+		const item = powers[i];
+		if (!item || this.sandbox || this.credits < item.price) return false;
+		this.credits -= item.price;
+		this.inventory[i]++;
+		return true;
+	}
+	deploy(p: Point, i: number) {
+		if (!powers[i] || this.status || this.reason(p, i + 10)) return false;
+		if (!this.sandbox) this.inventory[i]--;
+		this.fixtures.push({ ...p, id: ++this.id, kind: i });
+		this.autoCollect();
+		return true;
+	}
+	autoCollect() {
+		for (const f of this.fixtures)
+			if (!f.kind)
+				for (const t of this.towers)
+					if (t.k === 3 && dist(t, f) <= powers[0].range) {
+						if (this.collect(t.id)) this.onMachine?.(10, [0, 0, 0]);
+					}
+	}
+	nextMatch(map: number, target: number) {
+		const fresh = new Game();
+		fresh.hero = this.hero;
+		fresh.map = map;
+		fresh.configure(target);
+		fresh.xp = [...this.xp];
+		fresh.lifetime = [...this.lifetime];
+		fresh.plans = this.plans.map((row) => row.slice());
+		fresh.playerXP = this.playerXP;
+		fresh.credits = this.credits;
+		fresh.inventory = [...this.inventory];
+		return fresh;
+	}
+
 	configure(target: number) {
 		if (this.wave || this.towers.length || ![40, 60, 80, 100].includes(target))
 			return;
@@ -16,6 +115,62 @@ export class Game {
 		const i = target / 20 - 2;
 		this.lives = [200, 150, 100, 1][i];
 		this.cash = [750, 650, 600, 550][i];
+	}
+	map = 0;
+	bins: Record<
+		number,
+		{ count: number; made: number; scrap: number; age: number }
+	> = {};
+	drop(t: Tower, n: number) {
+		this.bins[t.id] ??= { count: 0, made: 0, scrap: 0, age: 0 };
+		const bin = this.bins[t.id];
+		bin.count += n;
+		if (n > 0) this.onMachine?.(3, t.tiers);
+		if (
+			n > 0 &&
+			this.fixtures.some((f) => !f.kind && dist(f, t) <= powers[0].range)
+		) {
+			if (this.collect(t.id)) this.onMachine?.(10, [0, 0, 0]);
+		}
+		if (!this.sandbox) this.work[3] += 20 * n;
+		return bin;
+	}
+	produce(t: Tower, finish = false) {
+		if (t.k !== 3 || (t.left && t.path < 0)) return;
+		const [, b, c] = t.tiers,
+			bin = this.drop(t, 0);
+		if (!finish) bin.age++;
+		const due = finish
+			? yieldCount(t)
+			: Math.min(
+					yieldCount(t),
+					Math.floor(bin.age / [120, 96, 75, 55, 38, 25][b]),
+				);
+		if (due > bin.made) {
+			this.drop(t, due - bin.made);
+			bin.made = due;
+		}
+		if (!finish && b === 5 && bin.age <= 720 && bin.age % 90 === 0)
+			this.drop(t, 1);
+		if (finish && c === 5)
+			this.drop(
+				t,
+				Math.min(
+					8,
+					this.towers.filter(
+						(q) =>
+							q !== t && dist(q, t) <= range(t) && (!q.left || q.path >= 0),
+					).length,
+				),
+			);
+	}
+	collect(id: number) {
+		const bin = this.bins[id];
+		if (!bin?.count) return 0;
+		const grams = 20 * bin.count;
+		this.cash += grams;
+		bin.count = 0;
+		return grams;
 	}
 	chill = 0;
 	rentals = 0;
@@ -93,9 +248,15 @@ export class Game {
 		return Math.round(cost[k] * this.discount(p));
 	}
 	price(t: Tower, p: number) {
-		return Math.round(
-			[75, 180, 500, 1450, 4000][t.tiers[p]] * this.discount(t),
-		);
+		const prices =
+			t.k === 3
+				? p === 1
+					? [200, 325, 800, 1550, 3400]
+					: [250, 300, 850, 1750, 4000]
+				: t.k === 7
+					? [175, 300, 700, 1650, 3700]
+					: [75, 180, 500, 1450, 4000];
+		return Math.round(prices[t.tiers[p]] * this.discount(t));
 	}
 	lock(t: Tower, p: number) {
 		return t.left
@@ -138,6 +299,11 @@ export class Game {
 		if (this.status) return;
 		if (!this.running) {
 			this.events = [];
+			for (const bin of Object.values(this.bins)) {
+				bin.made = 0;
+				bin.age = 0;
+				bin.scrap = 0;
+			}
 			this.wave++;
 			this.work.fill(0);
 			this.investment.fill(0);
@@ -151,12 +317,21 @@ export class Game {
 	}
 	waveStep() {
 		if (!this.running) return;
+		if (this.tick % 180 === 1)
+			for (const f of this.fixtures)
+				if (f.kind === 1)
+					for (const e of this.enemies)
+						if (dist(e, f) <= powers[1].range) {
+							e.slow = Math.max(e.slow, 90);
+							this.onMachine?.(11, [0, 0, 0]);
+						}
 		if (this.pending.length && this.delay-- <= 0) {
 			this.spawn(this.pending.shift() ?? 0);
 			this.delay = Math.max(3, Math.ceil(24 / (1 + this.wave * 0.022)));
 		}
 		for (const t of this.towers)
-			if (!t.left || t.path >= 0) this.investment[t.k] += t.spent;
+			if (t.k < 10 && (!t.left || t.path >= 0)) this.investment[t.k] += t.spent;
+		for (const t of this.towers) this.produce(t);
 		combat(this);
 		if (this.chill) this.chill--;
 		if (this.lives <= 0) {
@@ -171,6 +346,19 @@ export class Game {
 				this.pay(bonus);
 				if (!this.sandbox) this.work[7] += bonus;
 			}
+		for (const t of this.towers) {
+			this.produce(t, true);
+			if ((t.k === 3 || t.k === 7) && (!t.left || t.path >= 0)) {
+				t.chain++;
+				t.focus = 0;
+			}
+		}
+		const hero = this.champion;
+		if (hero && !hero.left) {
+			hero.xp++;
+			const lv = heroLevel(hero);
+			hero.tiers = [Math.floor(lv / 3), Math.floor(lv / 4), Math.floor(lv / 2)];
+		}
 		this.reward();
 		this.fx = [];
 		this.trails = [];
@@ -179,16 +367,17 @@ export class Game {
 		this.pay(75 + Math.min(100, this.wave) * 3);
 		this.paused = true;
 		for (const t of this.towers) if (t.left) this.finish(t);
-		if (!this.freeplay && this.wave === this.target)
+		if (!this.freeplay && this.wave === this.target) {
 			this.status = "Shipment secured";
-		else if (this.auto) this.play();
+			this.credits += this.prize;
+		} else if (this.auto) this.play();
 	}
 	xp = names.map(() => 0);
 	enemies: Enemy[] = [];
 	fx: Fx[] = [];
 	trails: (Point & { life: number; id: number })[] = [];
 	spawn(k: number, d = 0) {
-		const e = enemy(k, ++this.id, this.wave, d);
+		const e = enemy(k, ++this.id, this.wave, d, this.map);
 		this.enemies.push(e);
 		if (e.k >= 10)
 			this.events.push({ x: e.x, y: e.y, k: e.k, life: 11, kind: "boss" });
@@ -228,11 +417,21 @@ export class Game {
 	id = 0;
 	towers: Tower[] = [];
 	reason(p: Point, k: number) {
-		return !fits(p, this.towers)
-			? "Clear the belt, machines and edges"
-			: this.cash < this.base(p, k)
-				? "Need more filament"
-				: "";
+		const error = terrain(p, this.map, k);
+		if (error) return error;
+		if (!fits(p, [...this.towers, ...this.fixtures], this.map))
+			return "Clear the belt, machines and edges";
+		if (k >= 12)
+			return this.champion
+				? "Hero already deployed"
+				: this.cash < 300
+					? "Need 300 g"
+					: "";
+		if (k >= 10)
+			return this.sandbox || this.inventory[k - 10]
+				? ""
+				: "Buy an ability first";
+		return this.cash < this.base(p, k) ? "Need more filament" : "";
 	}
 	place(p: Point, k: number) {
 		if (!cost[k] || this.reason(p, k)) return;
@@ -248,6 +447,8 @@ export class Game {
 	}
 	sell(t: Tower) {
 		if (!t.left && this.towers.includes(t)) {
+			if (this.bins[t.id]?.count) return;
+			delete this.bins[t.id];
 			this.cash += Math.floor(t.spent * 0.7);
 			this.towers = this.towers.filter((q) => q !== t);
 		}

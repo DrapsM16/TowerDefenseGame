@@ -26,6 +26,8 @@ try {
 	});
 	await p.goto(process.env.URL || "http://localhost:5173");
 	await p.waitForFunction(() => window.state);
+	await p.click("#newGame");
+	await p.click("#launch");
 	await p.screenshot({ path: "artifacts/small.png" });
 	await p.click("#buy0");
 	await p.mouse.click(505, 248);
@@ -44,7 +46,7 @@ try {
 	await p.locator("#optmusic").press("Home");
 	await p.click("#guest2");
 	await p.waitForFunction(() => window.state && state().towers.length === 0);
-	await p.click("#settings");
+	await p.click("#workshop");
 	assert.equal(await p.isChecked("#optmotion"), true);
 	assert.equal(await p.inputValue("#optmusic"), "0");
 	await p.click("#guest1");

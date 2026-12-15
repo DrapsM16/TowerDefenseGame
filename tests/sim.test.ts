@@ -117,7 +117,7 @@ test("hybrid XP, permanent unlock, sandbox isolation", () => {
 	g.investment[1] = 3;
 	g.work[0] = 1;
 	g.reward();
-	assert.deepEqual(g.xp.map(Math.round), [110, 90, 0, 0, 0, 0, 0, 0]);
+	assert.deepEqual(g.xp.map(Math.round), [110, 90, 0, 0, 0, 0, 0, 0, 0, 0]);
 	assert.ok(g.research(0, 0));
 	assert.equal(decode(encode(g)).plans[0][0], 1);
 	g.sandbox = true;
@@ -180,17 +180,17 @@ test("authored waves, defeat, victory after last spawn", () => {
 });
 import { paths, allowed } from "../src/paths";
 import { activate } from "../src/combat";
-test("120 steps, 24 unique signatures and all six cross-path orders", () => {
-	assert.equal(paths.flat(1).length * 5, 120);
-	assert.equal(new Set(paths.flat(1).map((p) => p[4])).size, 24);
-	for (let k = 0; k < 8; k++)
+test("150 steps, 30 unique signatures and all six cross-path orders", () => {
+	assert.equal(paths.flat(1).length * 5, 150);
+	assert.equal(new Set(paths.flat(1).map((p) => p[4])).size, 30);
+	for (let k = 0; k < 10; k++)
 		for (let p = 0; p < 3; p++)
 			for (let b = 0; b < 3; b++)
 				if (p !== b) {
 					const g = new Game();
 					g.cash = 10000;
 					g.sandbox = true;
-					const t = g.place({ x: 25, y: 23 }, k)!;
+					const t = g.place(k === 8 ? { x: 73, y: 35 } : { x: 25, y: 23 }, k)!;
 					for (const i of [p, b, p, b, p, p, p]) assert.ok(g.upgrade(t, i));
 					assert.ok(![0, 1, 2].some((i) => allowed(t, i)));
 					g.play();
@@ -252,6 +252,7 @@ test("100 rounds on a fresh profile, then optional freeplay", () => {
 		let n = 0;
 		while (!g.paused && n++ < 6000) g.step();
 		assert.equal(g.cleared, i);
+		for (const t of g.towers) g.collect(t.id);
 	}
 	assert.equal(g.status, "Shipment secured");
 	g.continue();
@@ -341,5 +342,155 @@ test("v2 save expands research without resetting the match", () => {
 	);
 	assert.equal(restored.wave, 34);
 	assert.equal(restored.plans[1][1], 3);
-	assert.equal(restored.plans.length, 8);
+	assert.equal(restored.plans.length, 10);
+});
+import { maps } from "../src/map";
+import { samples } from "../src/voices";
+import { capability } from "../src/paths";
+test("four routes, liquid and land footprints", () => {
+	for (const [m, layout] of maps.entries()) {
+		const g = new Game().nextMatch(m, 40);
+		g.cash = 10000;
+		for (const [x, y] of layout.pools) {
+			assert.match(g.reason({ x, y }, 0), /Land tower/);
+			assert.equal(g.reason({ x, y }, 9), "");
+			assert.ok(g.place({ x, y }, 8), layout.name + " " + x);
+		}
+		assert.match(g.reason({ x: 113, y: 32 }, 8), /molten/);
+		const e = g.spawn(0, (layout.route.length - 1) / 4);
+		combat(g);
+		assert.equal(e.dead, true);
+		assert.equal(decode(encode(g)).map, m);
+	}
+});
+test("hub grants detection and plate damage only in range", () => {
+	const g = new Game(),
+		t = g.place({ x: 20, y: 24 }, 0)!;
+	const e = g.spawn(pack(3, "CL"));
+	combat(g);
+	assert.equal(e.armor, 5);
+	const hub = g.place({ x: 26, y: 24 }, 9)!;
+	combat(g);
+	assert.equal(e.armor, 4);
+	assert.match(capability(t, true), /Hub detects/);
+	g.sell(hub);
+	t.cool = 0;
+	combat(g);
+	assert.equal(e.armor, 4);
+});
+test("Recycler drops wait for clicks, auto-collect only inside range, never twice", () => {
+	const g = new Game();
+	g.cash = 5000;
+	const near = g.place({ x: 44, y: 23 }, 3)!,
+		far = g.place({ x: 78, y: 23 }, 3)!;
+	const initial = g.cash;
+	g.play();
+	g.pending = [];
+	g.step();
+	assert.equal(g.cash, initial + 78);
+	assert.equal(g.collect(near.id), 20);
+	assert.equal(g.collect(near.id), 0);
+	assert.ok(g.deploy({ x: 51, y: 23 }, 0));
+	g.drop(near, 2);
+	assert.equal(g.cash, initial + 138);
+	assert.equal(g.bins[far.id].count, 1);
+	const copy = decode(encode(g));
+	assert.equal(copy.collect(far.id), 20);
+	assert.deepEqual(copy.inventory, [1, 0]);
+});
+test("map payout once and inventory survives restart", () => {
+	for (const target of [40, 60, 80, 100]) {
+		const g = new Game().nextMatch(2, target);
+		g.wave = target - 1;
+		g.play();
+		g.pending = [];
+		g.step();
+		assert.equal(g.credits, 50 + (target - 40) * 1.25);
+		g.continue();
+		g.play();
+		g.pending = [];
+		g.step();
+		assert.equal(g.credits, g.prize);
+		assert.ok(g.purchase(0));
+		const fresh = g.nextMatch(0, 40);
+		assert.equal(fresh.credits, g.prize - 50);
+		assert.deepEqual(fresh.inventory, [3, 0]);
+	}
+});
+test("heroes deploy once, gain levels, activate and save", () => {
+	for (let i = 0; i < 3; i++) {
+		const g = new Game();
+		g.hero = i;
+		assert.ok(g.recruit({ x: 44, y: 23 }));
+		assert.ok(!g.recruit({ x: 57, y: 23 }));
+		for (let j = 0; j < 8; j++) {
+			g.play();
+			g.pending = [];
+			g.step();
+		}
+		g.play();
+		const e = g.spawn(2);
+		assert.ok(g.special());
+		assert.ok(!g.special());
+		assert.ok([g.champion!.active, e.mark, e.freeze][i]);
+		const copy = decode(encode(g));
+		assert.equal(copy.hero, i);
+		assert.equal(copy.champion!.xp, 8);
+	}
+});
+test("distinct upgrade audio samples across all machines", () => {
+	const ids = new Set<number>();
+	for (let i = 0; i < 15; i++)
+		for (const tiers of [
+			[0, 0, 0],
+			[2, 0, 0],
+			[0, 2, 0],
+			[0, 0, 3],
+		]) {
+			const clip = samples(i, tiers, 24000);
+			assert.ok(clip.every(Number.isFinite));
+			ids.add(clip[133]);
+		}
+	assert.equal(ids.size, 60);
+});
+test("production ramps with retention and investment, with finite bonuses", () => {
+	const g = new Game(),
+		r = g.place({ x: 44, y: 23 }, 3)!;
+	for (let i = 1; i <= 4; i++) {
+		g.play();
+		g.pending = [];
+		g.step();
+		assert.equal(g.collect(r.id), i <= 3 ? 20 : 40);
+	}
+	r.tiers = [5, 0, 2];
+	r.chain = 25;
+	g.play();
+	g.pending = [];
+	g.step();
+	assert.equal(g.collect(r.id), 380);
+	g.play();
+	for (let i = 0; i < 100; i++) {
+		const e = g.spawn(0);
+		e.x = r.x;
+		e.y = r.y;
+		hit(g, r, e, 1);
+	}
+	assert.equal(g.collect(r.id), 120);
+});
+test("v3 profile expands to new machines without losing a match", () => {
+	const g = new Game();
+	g.wave = 34;
+	g.place({ x: 44, y: 23 }, 0);
+	const data = JSON.parse(JSON.stringify(g));
+	for (const key of ["hero", "credits", "inventory", "fixtures", "map", "bins"])
+		delete data[key];
+	for (const key of ["work", "investment", "lastXP", "lifetime", "plans", "xp"])
+		data[key].length = 8;
+	let hash = 0;
+	for (const ch of JSON.stringify(data))
+		hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+	const copy = decode(JSON.stringify({ version: 3, data, hash: hash >>> 0 }));
+	assert.equal(copy.wave, 34);
+	assert.equal(copy.xp.length, 10);
+	assert.deepEqual(copy.inventory, [2, 0]);
 });

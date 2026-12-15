@@ -11,3 +11,4 @@
 - 10. Tune late waves, instance repeated parts, ship standalone HTML builder and verify the full campaign. See docs/verification.md.
 - 11. Replace mixed enemies with nested Benchy hulls, add 100 rounds and freeplay, manual blueprint research and hybrid tower XP. Version 1 saves carry XP and equivalent research into a new match.
 - 12. Added four machines and the Chill Zone. The fixed-step game owns rental duration and pricing. The battlefield and offscreen portrait camera share Babylon tower geometry definitions. Browser tests exercise the research dialog and defeat overlay.
+- 13. Foundry release adds four selectable belts, pools, a home screen, centred workshop, machine-specific sounds and models, heroes, a shared detection hub, consumables, manual farming and balance benchmarks. Browser and simulation verification are in docs/verification.md.

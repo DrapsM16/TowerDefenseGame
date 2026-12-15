@@ -1,3 +1,9 @@
+import "./tooltip";
+import { heroes, heroLevel } from "./towers";
+import { machineSound } from "./audio";
+import { lobby, home } from "./menu";
+import { linked } from "./combat";
+import { capability } from "./paths";
 import { portraits } from "./portraits";
 import { categories, roles } from "./towers";
 import { Vector3, Matrix } from "@babylonjs/core/Maths/math.vector";
@@ -12,18 +18,19 @@ import { foes } from "./foes";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { art, colors } from "./art";
-import { Game, Clock } from "./sim";
+import { Clock, powers } from "./sim";
 import { models } from "./models";
 import { names, cost, modes, tower, type Tower } from "./towers";
 import { dist, type Point } from "./map";
 import "./style.css";
+import "./menus.css";
 const el = (id: string) => document.getElementById(id) as HTMLElement;
 const canvas = document.querySelector("canvas") as HTMLCanvasElement,
-	engine = new Engine(canvas, true),
-	scene = new Scene(engine),
-	world = art(scene);
-const renderFoes = foes(world);
+	engine = new Engine(canvas, true);
 let g = await load(),
+	scene = new Scene(engine),
+	world = art(scene, false, g.map),
+	renderFoes = foes(world),
 	clock = new Clock(),
 	draw = models(world),
 	choice = -1,
@@ -33,21 +40,16 @@ let g = await load(),
 	prior = true;
 async function restart() {
 	if (!g.sandbox) {
-		const fresh = new Game();
-		fresh.playerXP = g.playerXP;
-		fresh.xp = g.xp;
-		fresh.plans = g.plans;
-		fresh.lifetime = g.lifetime;
-		fresh.configure(g.target);
-		g = fresh;
+		g = g.nextMatch(g.map, g.target);
 		await save(g);
 	}
+	sessionStorage.setItem("retry", "1");
 	location.reload();
 }
 const btn = (id: string, title: string, txt: string) =>
 	'<button id="' +
 	id +
-	'" title="' +
+	'" data-tip="' +
 	title +
 	'" aria-label="' +
 	title +
@@ -55,21 +57,22 @@ const btn = (id: string, title: string, txt: string) =>
 	txt +
 	"</button>";
 function shop(k: number) {
-	return `<button class="shop" id="buy${k}" style="--paint:#${colors[k]}" title="${names[k]} • ${roles[k]}"><img alt="" data-model="${k},0,0,0"><span>${names[k]}</span><b>${cost[k]} g</b></button>`;
+	return `<button class="shop" id="buy${k}" style="--paint:#${colors[k]}" data-tip="${names[k]} • ${roles[k]}"><img alt="" data-model="${k},0,0,0"><span>${k === 8 ? "≈ " : k === 9 ? "◈ " : ""}${names[k]}</span><b>${cost[k]} g</b></button>`;
 }
 el("hud").innerHTML =
 	'<header><div class="pill"><span style="color:#ff546e">♥</span> <b id="hp"></b></div><div class="pill">🧵 <b id="grams"></b> g</div><div class="grow"></div><div class="pill" id="wave"></div>' +
+	btn("home", "Home", "⌂") +
 	btn("book", "Blueprints • B", "Blueprints") +
-	'<select id="difficulty" aria-label="Difficulty"><option value="40">Easy 40</option><option value="60">Medium 60</option><option value="80">Hard 80</option><option value="100">Final 100</option></select>' +
 	btn("eye", "Inspect • I", "◉") +
 	btn("settings", "Settings", "⚙") +
-	'</header><div id="boss" hidden></div><button id="chill" title="Slow traffic by 55% for 15 seconds of running waves. Each rental costs 75 g more."></button><aside>' +
+	'</header><div id="boss" hidden></div><button id="chill" data-tip="Slow traffic by 55% for 15 seconds of running waves. Each rental costs 75 g more."></button><aside><div id="swap"><button id="towerTab">Towers</button><button id="powerTab">Abilities</button></div><button id="heroBtn"></button><div id="towerRack">' +
 	categories
 		.map(
 			(c) =>
 				`<section class="category"><h3>${c.name}</h3>${c.ids.map(shop).join("")}</section>`,
 		)
 		.join("") +
+	`</div><div id="powerRack" hidden><strong id="balance"></strong>${powers.map((v, i) => `<div><button id="use${i}" data-tip="${v.description}"><img alt="" data-model="${i + 10},0,0,0">${v.name}<small id="qty${i}"></small></button><button id="get${i}">Buy · ${v.price} FC</button></div>`).join("")}<small>One placement per item. Lasts this match.</small></div>` +
 	btn("auto", "Auto-start waves", "Auto") +
 	'<div class="row">' +
 	btn("pause", "Pause", "Ⅱ") +
@@ -82,15 +85,63 @@ chill.onclick = () => {
 	if (g.coolBend()) sound("scan");
 };
 const panel = el("panel");
-const difficulty = el("difficulty") as HTMLSelectElement;
-difficulty.value = String(g.target);
-difficulty.onchange = () => g.configure(Number(difficulty.value));
+const prefsDialog = document.createElement("dialog");
+prefsDialog.id = "prefsDialog";
+document.body.append(prefsDialog);
+prefsDialog.oncancel = (event) => {
+	event.preventDefault();
+	close();
+};
+function enter() {
+	lobby.hidden = true;
+	el("hud").hidden = false;
+	resize();
+}
+function menu() {
+	close();
+	if (g.sandbox) {
+		location.reload();
+		return;
+	}
+	el("hud").hidden = true;
+	home(
+		g,
+		(map, goal, hero) => {
+			g = g.nextMatch(map, goal);
+			g.hero = hero;
+			clock = new Clock();
+			cosmetic.clear();
+			heard = -1;
+			jobs = 0;
+			scene.dispose();
+			scene = new Scene(engine);
+			world = art(scene, false, map);
+			renderFoes = foes(world);
+			draw = models(world);
+			el("abilities").hidden = false;
+			el("abilities").dataset.keys = "";
+			el("abilities").replaceChildren();
+			rail(false);
+			enter();
+			void save(g);
+		},
+		() => el("settings").click(),
+		() => book(),
+		enter,
+		() => void save(g),
+	);
+}
+el("home").onclick = menu;
 function book(p = 0) {
 	research(g, pick, () => void save(g), p);
 }
 el("book").onclick = () => book();
 let resume = false;
 function close() {
+	if (prefsDialog.open) {
+		prefsDialog.close();
+		el("hud").append(panel);
+	}
 	if (resume && !g.status && !inspect) g.paused = false;
 	resume = false;
 	panel.classList.remove("left", "machine", "failed");
@@ -121,14 +172,14 @@ function select(t: Tower) {
 		' <strong id="build"></strong>' +
 		"</h2>" +
 		btn("x", "Close", "×") +
-		'</div><div id="stats"><div>⚡ Damage<b id="damage"></b></div><div>♻ Recycled<b id="kills"></b></div><div>✦ Type XP<b id="typexp"></b></div></div><select id="target">' +
+		'</div><div id="stats"><div>⚡ Damage<b id="damage"></b></div><div>♻ Recycled<b id="kills"></b></div><div>✦ Type XP<b id="typexp"></b></div></div><div id="traits"></div><select id="target">' +
 		modes
 			.map((s, i) => `<option ${t.mode === i ? "selected" : ""}>${s}</option>`)
 			.join("") +
 		'</select><div id="paths"></div>' +
 		btn("expand", "All tiers", "Blueprints • B") +
 		btn("sell", "Sell tower", `Sell • ${Math.floor(t.spent * 0.7)} g`);
-	el("target").hidden = t.k === 3 || t.k === 7;
+	el("target").hidden = t.k === 3 || t.k === 7 || t.k === 9;
 	el("expand").onclick = () => book();
 	el("paths").innerHTML = [0, 1, 2]
 		.map((i) => btn(`tier${i}`, `Upgrade path ${i + 1}`, ""))
@@ -141,6 +192,11 @@ function select(t: Tower) {
 	el("target").onchange = (e) =>
 		(t.mode = (e.target as HTMLSelectElement).selectedIndex);
 	el("sell").onclick = () => {
+		if (g.bins[t.id]?.count) {
+			g.collect(t.id);
+			sound("done");
+			return;
+		}
 		if (t.left) g.cancel(t);
 		else g.sell(t);
 		close();
@@ -167,10 +223,12 @@ function toggle() {
 }
 el("eye").onclick = toggle;
 el("settings").onclick = () => {
-	if (g.status) return;
+	if (g.status && lobby.hidden) return;
 	close();
 	g.paused = true;
 	panel.hidden = false;
+	prefsDialog.append(panel);
+	prefsDialog.showModal();
 	panel.innerHTML =
 		"<h2>Workshop • Guest " +
 		slot +
@@ -179,7 +237,9 @@ el("settings").onclick = () => {
 		" • " +
 		(g.playerXP % 250) +
 		"/250 XP</strong><small>Research is shared across runs.</small>" +
+		"<details><summary>Tower XP</summary>" +
 		names.map((n, i) => `${n} • ${Math.floor(g.xp[i])} XP`).join("<br>") +
+		"</details>" +
 		'<div class="row">' +
 		[1, 2, 3]
 			.map((i) => btn(`guest${i}`, "Switch profile", `Guest ${i}`))
@@ -199,6 +259,7 @@ el("settings").onclick = () => {
 				{
 					autoPause: "Pause on selection",
 					destruction: "Shell sounds",
+					shots: "Tower sounds",
 					motion: "Reduced motion",
 					low: "Low graphics",
 					ui: "UI",
@@ -236,6 +297,7 @@ el("settings").onclick = () => {
 			return;
 		}
 		await save(g);
+		enter();
 		sandbox();
 	};
 	el("reset").onclick = () => {
@@ -320,6 +382,45 @@ names.forEach((_, i) => {
 		}
 	};
 });
+el("heroBtn").onclick = () => {
+	const last = choice;
+	close();
+	if (g.champion) {
+		if (!g.special()) showHero(g.champion);
+	} else if (last !== 12 + g.hero) choice = 12 + g.hero;
+};
+function showHero(t: Tower) {
+	const h = heroes[g.hero];
+	panel.hidden = false;
+	panel.innerHTML = `<h2>${h.name} • Level ${heroLevel(t)}</h2><strong>${h.role}</strong><small>Earn one level per four waves. Maximum level 10.</small><p>${h.skill} · Level 3<br>${h.effect} · 30s cooldown</p>${btn("cast", h.skill, h.skill)}${btn("x", "Close", "Close")}`;
+	el("cast").onclick = () => {
+		if (g.special()) close();
+	};
+	el("x").onclick = close;
+}
+function rail(power: boolean) {
+	close();
+	el("towerRack").hidden = power;
+	el("powerRack").hidden = !power;
+	el("towerTab").setAttribute("aria-pressed", String(!power));
+	el("powerTab").setAttribute("aria-pressed", String(power));
+}
+el("towerTab").onclick = () => rail(false);
+el("powerTab").onclick = () => rail(true);
+powers.forEach((_, i) => {
+	el(`use${i}`).onclick = () => {
+		const previous = choice;
+		close();
+		if (previous !== 10 + i) choice = 10 + i;
+	};
+	el(`get${i}`).onclick = () => {
+		if (g.purchase(i)) {
+			void save(g);
+			sound("done");
+		}
+	};
+});
+rail(false);
 function pointer(e: MouseEvent) {
 	const a = world.point(e);
 	if (e.shiftKey) {
@@ -333,6 +434,21 @@ canvas.onpointerleave = () => (mouse = undefined);
 canvas.onclick = (e) => {
 	if (inspect || g.status) return;
 	const p = pointer(e);
+	if (choice >= 12) {
+		if (g.recruit(p)) {
+			close();
+			sound("place");
+		}
+		return;
+	}
+	if (choice >= 10) {
+		if (g.deploy(p, choice - 10)) {
+			close();
+			sound("place");
+			void save(g);
+		}
+		return;
+	}
 	if (choice >= 0) {
 		const placed = g.place(p, choice);
 		if (placed) {
@@ -343,11 +459,23 @@ canvas.onclick = (e) => {
 		return;
 	}
 	const t = g.towers.find((t) => dist(t, p) < 2.7);
-	if (t) select(t);
-	else close();
+	if (t && t.k >= 12) {
+		close();
+		showHero(t);
+	} else if (t) select(t);
+	else {
+		close();
+		const f = g.fixtures.find((q) => dist(q, p) < 2.7);
+		if (f) {
+			const item = powers[f.kind];
+			panel.hidden = false;
+			panel.innerHTML = `<h2>${item.name}</h2><p>${item.description}</p>${btn("x", "Close", "Close")}`;
+			el("x").onclick = close;
+		}
+	}
 };
 window.onkeydown = (e) => {
-	if (reading()) return;
+	if (reading() || prefsDialog.open || !lobby.hidden) return;
 	if (!inspect && !g.status && !e.repeat) {
 		if (e.key.toLowerCase() === "b") book();
 		if (pick && ["1", "2", "3"].includes(e.key))
@@ -366,6 +494,16 @@ function label(id: string, v: string | number) {
 	if (el(id).textContent !== String(v)) el(id).textContent = String(v);
 }
 function upgrades(t: Tower) {
+	label(
+		"traits",
+		capability(t, !!linked(g, t)) +
+			(t.k === 3
+				? ` • ${t.chain} waves farmed • Growth after 3/8/15/25 waves with 0/2/4/5 upgrades`
+				: t.k === 7
+					? ` • Up to ${4 + t.tiers[1] + Math.min(4, Math.floor(t.chain / 6))} cycles this wave`
+					: ""),
+	);
+
 	label("build", t.tiers.join("-"));
 	const model = [t.k, ...t.tiers].join();
 	if (el("portrait").dataset.model !== model)
@@ -393,7 +531,8 @@ function upgrades(t: Tower) {
 			b.innerHTML = s;
 			b.dataset.last = s;
 		}
-		b.title = description(t, i, Math.min(5, n + 1));
+		b.dataset.head = path[Math.min(n, 4)];
+		b.dataset.tip = description(t, i, Math.min(5, n + 1));
 		b.disabled = !!msg && !msg.includes("research");
 	}
 }
@@ -456,8 +595,75 @@ function sandbox() {
 	};
 	el("x").onclick = close;
 }
+const piles = new Map<number, HTMLButtonElement>();
+function pilesUI() {
+	const live = new Set<number>();
+	for (const t of g.towers) {
+		const count = g.bins[t.id]?.count;
+		if (!count || g.status || t.k !== 3) continue;
+		live.add(t.id);
+		let node = piles.get(t.id);
+		if (!node) {
+			node = document.createElement("button");
+			node.className = "poop";
+			node.dataset.tip = "Collect filament • 20 g each";
+			node.onclick = () => {
+				if (g.collect(t.id)) sound("done");
+			};
+			el("hud").prepend(node);
+			piles.set(t.id, node);
+		}
+		const pos = Vector3.Project(
+			new Vector3(t.x, 4, -t.y),
+			Matrix.Identity(),
+			world.cam.getTransformationMatrix(),
+			world.cam.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight),
+		);
+		node.style.left = `${pos.x}px`;
+		node.style.top = `${pos.y - 14}px`;
+		node.hidden =
+			pos.x < 0 ||
+			pos.x > canvas.clientWidth ||
+			pos.y < 0 ||
+			pos.y > canvas.clientHeight;
+		if (node.dataset.count !== String(count)) {
+			node.dataset.count = String(count);
+			node.innerHTML = `<svg viewBox="0 0 36 30" fill="none" stroke-linecap="round" stroke-width="5"><path stroke="#ff648a" d="M5 24Q-2 18 16 18T30 24H7"/><path stroke="#ffb62d" d="M10 17Q4 12 19 12T25 17"/><path stroke="#75f8f6" d="M14 10Q10 7 19 7L16 3"/></svg>${count * 20} g`;
+		}
+	}
+	for (const [id, b] of piles)
+		if (!live.has(id)) {
+			b.remove();
+			piles.delete(id);
+		}
+}
 function hud() {
-	if (g.status && !el("again")) {
+	pilesUI();
+	const h = heroes[g.hero],
+		hero = g.champion;
+	const hb = el("heroBtn");
+	const stamp = [
+		g.hero,
+		hero?.id,
+		hero?.xp,
+		Math.ceil((hero?.cd ?? 0) / 30),
+		!!hero?.left,
+	].join();
+	if (hb.dataset.stamp !== stamp) {
+		hb.dataset.stamp = stamp;
+		hb.dataset.tip = `${h.name} • ${h.role} • ${h.skill} at level 3 · ${h.effect}`;
+		hb.innerHTML = `<img alt="" data-model="${12 + g.hero},${hero?.tiers.join() ?? "0,0,0"}"><span>${h.name} ${hero ? `L${heroLevel(hero)}` : ""}<small>${!hero ? "300 g" : hero.left ? "Printing" : hero.cd ? `${Math.ceil(hero.cd / 30)}s` : heroLevel(hero) >= 3 ? h.skill : "Hero"}</small></span>`;
+	}
+	label("balance", g.sandbox ? "Sandbox" : `◆ ${g.credits} FC`);
+	powers.forEach((item, i) => {
+		label(`qty${i}`, g.sandbox ? "Unlimited" : `× ${g.inventory[i]} owned`);
+		const use = el(`use${i}`) as HTMLButtonElement;
+		use.classList.toggle("on", choice === 10 + i);
+		use.disabled = !g.sandbox && !g.inventory[i];
+		(el(`get${i}`) as HTMLButtonElement).disabled =
+			g.sandbox || g.credits < item.price;
+	});
+	if (g.status && !el("again") && !prefsDialog.open) {
 		close();
 		panel.hidden = false;
 		panel.innerHTML =
@@ -469,13 +675,19 @@ function hud() {
 			g.towers.reduce((n, t) => n + t.kills, 0) +
 			" recycled" +
 			(g.status === "Shipment secured"
-				? btn("continue", "Continue freeplay", "Continue freeplay")
+				? `<strong>+${g.prize} Factory Credits</strong>` +
+					btn("endHome", "Home", "Home") +
+					btn("continue", "Continue freeplay", "Continue freeplay")
 				: "") +
 			btn("again", "Play again", "Play again");
 		if (g.status === "Line breached") {
 			panel.classList.add("failed");
 			panel.innerHTML = `<div class="verdict"><span>PRODUCTION LINE BREACHED</span><h1>FAILED</h1><p>Wave ${g.wave} <strong> / </strong> ${g.towers.reduce((n, t) => n + t.kills, 0).toLocaleString()} recycled</p>${btn("again", "Play again", "↻  Play again")}</div>`;
 		}
+		panel
+			.querySelector(".verdict")
+			?.insertAdjacentHTML("beforeend", btn("endHome", "Home", "Home"));
+		if (el("endHome")) el("endHome").onclick = menu;
 		el("again").onclick = restart;
 		if (el("continue"))
 			el("continue").onclick = () => {
@@ -487,7 +699,7 @@ function hud() {
 	label("hp", g.sandbox ? "LAB" : g.lives);
 	label("grams", g.cash);
 	label("wave", `▰ ${g.wave} / ${g.freeplay ? "∞" : g.target}`);
-	difficulty.hidden = !!(g.wave || g.towers.length || g.sandbox);
+
 	const boss = g.enemies.find((e) => e.k >= 10),
 		banner = el("boss");
 	banner.hidden = !boss;
@@ -517,7 +729,13 @@ function hud() {
 				? warning
 				: choice >= 0
 					? (mouse && g.reason(mouse, choice)) ||
-						"Click to print • Shift snaps • Esc cancels"
+						`${
+							choice >= 12
+								? heroes[g.hero].role
+								: choice >= 10
+									? powers[choice - 10].description
+									: roles[choice]
+						} • Esc cancels`
 					: g.paused
 						? g.running
 							? "Paused"
@@ -529,9 +747,11 @@ function hud() {
 	if (pick)
 		label(
 			"sell",
-			pick.left
-				? `Cancel print +${pick.price} g`
-				: `Sell • ${Math.floor(pick.spent * 0.7)} g`,
+			g.bins[pick.id]?.count
+				? `Collect ${g.bins[pick.id].count * 20} g before selling`
+				: pick.left
+					? `Cancel print +${pick.price} g`
+					: `Sell • ${Math.floor(pick.spent * 0.7)} g`,
 		);
 	if (pick) upgrades(pick);
 	if (!inspect && g.status) el("abilities").hidden = true;
@@ -561,7 +781,13 @@ function audio() {
 }
 const cosmetic = new Map<number, number>();
 Object.assign(window, { state: () => g });
+if (!sessionStorage.getItem("retry")) menu();
+else enter();
+sessionStorage.removeItem("retry");
 engine.runRenderLoop(() => {
+	if (!lobby.hidden) return;
+
+	g.onMachine = machineSound;
 	clock.advance(g, Math.min(engine.getDeltaTime(), 250));
 	audio();
 	world.move(prefs.motion ? 0 : g.tick / 30, g.chill > 0);
@@ -586,16 +812,20 @@ engine.runRenderLoop(() => {
 		g.chill ? `❄ CHILL · ${Math.ceil(g.chill / 30)}s` : `❄ CHILL • ${g.rent} g`,
 	);
 	draw(
-		g.towers.map((t) => {
-			const start = cosmetic.get(t.id);
-			if (start === undefined) return t;
-			const f = (performance.now() - start) / 1500;
-			if (g.running || prefs.motion || f >= 1) {
-				cosmetic.delete(t.id);
-				return t;
-			}
-			return { ...t, left: 1 - f, duration: 1 };
-		}),
+		g.towers
+			.map((t) => {
+				const start = cosmetic.get(t.id);
+				if (start === undefined) return t;
+				const f = (performance.now() - start) / 1500;
+				if (g.running || prefs.motion || f >= 1) {
+					cosmetic.delete(t.id);
+					return t;
+				}
+				return { ...t, left: 1 - f, duration: 1 };
+			})
+			.concat(
+				g.fixtures.map((f) => tower({ x: f.x, y: f.y }, 10 + f.kind, f.id)),
+			),
 		choice >= 0 && mouse ? tower(mouse, choice, -1) : pick,
 		!mouse || !g.reason(mouse, choice),
 		choice >= 0,

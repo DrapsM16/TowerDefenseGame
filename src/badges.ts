@@ -19,5 +19,5 @@ export function badge(k: number, p: number, level: number) {
 	const tiers = [0, 0, 0];
 	tiers[p] = level;
 	const color = `#${accents[p]}`;
-	return `<span class="emblem" style="--accent:${color}"><img alt="" data-model="${[k, ...tiers].join()}"><svg aria-hidden="true" viewBox="0 0 48 50" width="46" height="48"><g fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${art[[0, 1, 2, 3, 2, 0, 1, 3][k] * 3 + p]}</g>${Array.from({ length: 5 }, (_, i) => `<rect y="44" x="${3 + 9 * i}" width="7" height="4" rx="1" fill="${i < level ? color : "#485978"}"/>`).join("")}</svg></span>`;
+	return `<span class="emblem" style="--accent:${color}"><img alt="" data-model="${[k, ...tiers].join()}"><svg aria-hidden="true" viewBox="0 0 48 50" width="46" height="48"><g fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${art[[0, 1, 2, 3, 2, 0, 1, 3, 1, 0][k] * 3 + p]}</g>${Array.from({ length: 5 }, (_, i) => `<rect y="44" x="${3 + 9 * i}" width="7" height="4" rx="1" fill="${i < level ? color : "#485978"}"/>`).join("")}</svg></span>`;
 }

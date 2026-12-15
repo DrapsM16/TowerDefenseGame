@@ -9,3 +9,22 @@
 ## Chill Zone update
 
 All 21 simulation tests passed, including the 100-round regression, all cross-path orders on eight machines, four new effects, prior save migration and rental timing. Chromium checked eight loaded shop portraits, 15 research previews, pinning, double-click purchase, stable dialog bounds, defeat and activating the zone. The 50-machine sandbox sample now includes all eight models. Software WebGL showed occasional long frames. The test does not establish sustained performance on a gaming GPU.
+
+## Foundry release
+
+29 tests cover four belts, land and liquid placement, shared detection and armour boosts, hero progression, payout isolation, v2 and v3 migration, 150 upgrade steps, bounded Recycler production, synthesis and a fresh 100-round clear. The factory browser test runs a Medium Meltworks match, reloads a hero, manually collects a stack and verifies a Chute at the same location in sandbox. Custom sound signatures were tested numerically, not evaluated for listening comfort.
+
+### Economy comparison
+
+Run `node --import tsx tests/balance.ts` with each of the environment variables below separately. Each configuration runs four factories × four difficulties × three heroes. The script ranks sites by belt coverage, upgrades regular defences and buys additional lasers. It uses new research profiles, no sandbox benefits and no consumables. The last two columns average all twelve Final runs including losses.
+
+| Strategy | Clears / 48 | Recycler gross (g) | Deployed machines incl. hero |
+| --- | ---: | ---: | ---: |
+| Recycler before Hub | 44 | 27,142 | 41.25 |
+| HUB_FIRST=1 | 46 | 24,612 | 39.92 |
+| EDGE_FARM=1 | 47 | 25,907 | 41.00 |
+| NO_FARM=1 | 48 | 0 | 32.92 |
+
+All seven losses occurred on wave 100. Early farm investment bought more late machines but sometimes took a prime site from the best damage dealer. These are deterministic strategy comparisons. They cannot predict human win rates. Test the difficulty curve with new players, especially the spike at 100. All timings use game ticks. Fast forward shortens wall time.
+
+For an unupgraded Recycler the first three waves pay 60 g combined. Waves 4 through 16 pay another 520 g, reaching 580 g against 550 g invested. A mature 5-0-2 Recycler makes 380 g per wave before a maximum of 120 g from shell recovery. The ceiling applies per machine and the fifth tier is unique per path.

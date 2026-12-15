@@ -37,9 +37,25 @@ try {
 	await p.waitForFunction(() => window.state);
 	console.log("launch");
 	await p.waitForFunction(
-		() => document.querySelectorAll(".shop img[data-loaded]").length === 8,
+		() => document.querySelectorAll(".shop img[data-loaded]").length === 10,
 	);
 	assert.equal(await p.locator(".category").count(), 4);
+	await p.waitForFunction(
+		() => document.querySelectorAll(".stations img[data-loaded]").length === 4,
+	);
+	await shot("lobby");
+	await click("workshop");
+	await shot("settings");
+	await click("x");
+	await click("store");
+	await shot("store");
+	await click("back");
+	await click("newGame");
+	await shot("maps");
+	await click("launch");
+	await click("powerTab");
+	await shot("powers");
+	await click("towerTab");
 
 	for (const [k, x] of [
 		[0, 44],

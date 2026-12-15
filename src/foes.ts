@@ -4,7 +4,7 @@ import type { Game } from "./sim";
 import { hidden, type Enemy } from "./combat";
 import { paints } from "./line";
 import { at } from "./map";
-function boat(w: ReturnType<typeof art>, e: Enemy) {
+function boat(w: ReturnType<typeof art>, e: Enemy, map = 0) {
 	const { group, box, disk } = w,
 		p = group(),
 		b = group(),
@@ -66,8 +66,8 @@ function boat(w: ReturnType<typeof art>, e: Enemy) {
 		key: [e.k, ghost, e.full, e.heal].join(),
 		update(e: Enemy) {
 			p.position.set(e.x, 0, -e.y);
-			const a = at(e.d - 0.5),
-				z = at(e.d + 0.5);
+			const a = at(e.d - 0.5, map),
+				z = at(e.d + 0.5, map);
 			b.rotation.y = Math.atan2(z.y - a.y, z.x - a.x);
 			tiles.forEach((m, i) => {
 				m.setEnabled(i >= e.phase);
@@ -100,7 +100,7 @@ export function foes(w: ReturnType<typeof art>) {
 			let u = list.get(e.id);
 			if (!u || u.key !== [e.k, hidden(e), e.full, e.heal].join()) {
 				u?.p.dispose();
-				u = boat(w, e);
+				u = boat(w, e, g.map);
 				list.set(e.id, u);
 			}
 			u.update(e);
@@ -170,7 +170,26 @@ export function foes(w: ReturnType<typeof art>) {
 					col,
 				);
 			const pos = start + (d - start) * flight;
-			if (f.k === 4) {
+			if (f.k === 12) {
+				mark(pos, 0, 2 + c * 0.25, 1.35, "ff571d");
+				mark(pos, 0, 1.7, 0.66, "fff88d", 0, 2.85);
+			} else if (f.k === 13) {
+				for (let j = 0; j < 4; j++)
+					mark(
+						pos - j,
+						0.42 * Math.sin(j + pos),
+						0.67,
+						0.66,
+						j % 2 ? "d182ff" : "3dffe5",
+					);
+			} else if (f.k === 14) {
+				for (let j = 0; j < 3; j++)
+					mark(pos, 0, 1.65, 0.31, "a8ffff", j * 1.047);
+			} else if (f.k === 8) {
+				mark(pos, 0, 1.45 + c * 0.3, 1.05 + b * 0.12, "ff4a18");
+				mark(pos + 0.22, 0, 0.86, 0.56, "ffde57", 0, 2.8);
+				mark(pos - 1, 0, 1 + a * 0.4, 0.28, "ff9f3b");
+			} else if (f.k === 4) {
 				mark(pos, 0, 1 + c * 0.24, 0.9 + b * 0.15, "ff549e");
 				mark(pos - 0.45, 0, 0.55, 0.42, "ffcee4", 0, 2.78);
 			} else if (f.k === 5) {

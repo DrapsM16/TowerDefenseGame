@@ -8,7 +8,7 @@ Node 24. Run `npm ci`, then `npm run dev`. For production use `npm run build` an
 
 Run `npm run standalone` for a self-contained **artifacts/DrapsLabs-Defense.html**. Open it in desktop Chromium with WebGL 2 enabled. No server needed. Keep the file at a stable path and export your save before moving it. File storage behavior varies by browser. For a hosted build use the production instructions above. Offline hosting requires one successful online load and service worker installation.
 
-Pick a machine in the right rail, then click the mint floor. Hold Shift to snap, Escape to cancel. The first bend lets a single tower cover two stretches of belt. Press ▶ to start a wave, Ⅱ to pause and the multiplier to cycle speeds. Auto starts subsequent waves. The numbers on tower cards are in grams. Click a placed tower to target, upgrade or sell. Placing a machine during a wave takes 1.5 simulation seconds. Upgrades leave the old machine active. Cancellation refunds pending work. Selling returns 70% of invested grams.
+Select Play, choose Workbench, Meltworks, Switchyard or Core Foundry, then choose the difficulty and a hero. Resume returns to the saved match. Pick a machine in the right rail and click the factory floor. Orange liquid pools take the Melt Pump and Signal Hub. The Melt Pump needs a pool. The Signal Hub also works on land and grants clear and cloak detection and at least double plate damage to nearby attackers. Hold Shift to snap, Escape to cancel. The first bend lets a single tower cover two stretches of belt. Press ▶ to start a wave, Ⅱ to pause and the multiplier to cycle speeds. Auto starts subsequent waves. The numbers on tower cards are in grams. Click a placed tower to target, upgrade or sell. Placing a machine during a wave takes 1.5 simulation seconds. Upgrades leave the old machine active. Cancellation refunds pending work. Selling returns 70% of invested grams.
 
 Choose your endpoint before placement. Easy ends at the XL on 40, Medium at the Industrial Benchy on 60, Hard at the Dreadnought on 80 and Final at the Motherprint on 100. Final starts with one life. Continue freeplay at victory to keep your machines. After 100, groups are seeded and health and speed scale.
 
@@ -20,7 +20,17 @@ Each colour is a nested Benchy hull. Red is the core. Blue, green, yellow and pu
 
 The rail groups machines by role. Damage has Riveter and Laser Cutter. Control has Coolant Sprayer and Resin Jet. Support has LiDAR for detection and marking and Flux Coil for stripping plates. Economy has Filament Recycler and Spool Mill. Shop portraits and tier previews use the same 3D models as the battlefield.
 
-Click CHILL on the left bend to slow enemies in the marked circle by 55% for 15 simulation seconds. The first activation costs 100 g and each subsequent rental adds 75 g. Pausing and planning between waves preserve the remaining time. Restarting resets the price. Version 2 Benchy backups retain the match and all existing research when imported.
+Click CHILL on the left bend to slow enemies in the marked circle by 55% for 15 simulation seconds. The first activation costs 100 g and each subsequent rental adds 75 g. Pausing and planning between waves preserve the remaining time. Restarting resets the price. Version 2 Benchy and version 3 Chill Zone backups retain the match and all existing research when imported.
+
+## Heroes and factory economy
+
+Deploy one 300 g hero per match. Forge specializes in armour, Glitch reveals hidden hulls and Tundra slows groups. One level is earned every four completed waves after deployment. Click the hero button during combat from level 3 to use the special every 30 simulation seconds. All hero levels reset between matches.
+
+Collect Recycler piles by clicking the coloured filament curls. Each unit pays 20 g. The 550 g Recycler produces one unit for the first three completed waves, then two. Investing at least two, four and five total tiers activates further growth after eight, fifteen and twenty-five production waves respectively. Upgrade paths add capacity, cycle speed and new bonus sources. Closed Loop rewards nearby stripped shells, Material Lab creates timed extras, and Supply Chain pays for neighbours. Bonuses are bounded per wave. The Spool Mill generates automatic cycle income with an increasing cycle limit and a round bonus.
+
+In the Abilities tab, a Collection Chute covers Recyclers within 18 units and costs 50 Factory Credits. Two are included with each profile. A 75-credit Frost Vent slows passing hulls within 14 units. Each placement consumes one item until the match ends. Unplaced inventory persists. Wins grant 50, 75, 100 or 125 credits depending on difficulty. Sandbox and freeplay grant no extra credits.
+
+## Controls
 
 Right-drag to pan and scroll to zoom. I enters inspection, left drag orbits, Escape returns. Gear opens profiles, audio, reduced motion, low graphics, backup and sandbox controls. The sandbox uses a disposable copy of the run. Leave via the gear menu. Saves are local and guest-specific. Clear browser data only after exporting a backup.
 
@@ -30,4 +40,4 @@ With preview running, set CHROME and URL as above. Run `npm run playtest` for an
 
 ## Scope
 
-One factory map, four difficulties, eight machines, 120 upgrades including 24 capstones, ten standard hulls and four bosses. All 3D geometry, interface icons and synthesized game audio are created in code. Visuals are a playable interpretation of the concept. The nozzle traces a procedural path and the tower grows in steps. No slicer or external model files are required. Game content is in src/waves.json, src/paths.ts, src/combat.ts and src/towers.ts. See BUILD.md for the expansion roadmap.
+Four factory maps, four difficulties, three heroes, two consumable abilities, ten machines, 150 upgrades including 30 capstones, ten standard hulls and four bosses. All 3D geometry, interface icons and synthesized game audio are created in code. Visuals are a playable interpretation of the concept. The nozzle traces a procedural path and the tower grows in steps. No slicer or external model files are required. Game content is in src/waves.json, src/paths.ts, src/combat.ts and src/towers.ts. See BUILD.md for the expansion roadmap.

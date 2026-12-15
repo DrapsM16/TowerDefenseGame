@@ -1,0 +1,399 @@
+#lobby:not([hidden]) {
+	display: grid;
+	place-items: center;
+	position: fixed;
+	inset: 0;
+	overflow: auto;
+	z-index: 15;
+	color: #eff6ff;
+	background:
+		radial-gradient(ellipse at 50% 30%, #25627588, #071528d9 80%),
+		repeating-linear-gradient(0deg, #143047 0 3px, transparent 3px 52px),
+		repeating-linear-gradient(90deg, #143047 0 3px, #24526a 3px 52px);
+}
+#lobby::before,
+#lobby::after {
+	content: "";
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 1.8vh;
+	background: repeating-linear-gradient(
+		-55deg,
+		#e89930 0 22px,
+		#142338 22px 44px
+	);
+	border-bottom: 5px solid #07192e;
+}
+#lobby::after {
+	top: auto;
+	bottom: 0;
+	transform: rotate(180deg);
+}
+.terminal {
+	width: min(90vw, 980px);
+	text-align: center;
+	margin: 4vh auto;
+}
+.brand {
+	font: 1000 clamp(36px, min(8vw, 11vh), 108px) / 0.95 system-ui;
+	letter-spacing: -0.055em;
+	transform: skew(-7deg);
+	text-shadow:
+		0 0.065em #10273e,
+		0 0.12em #061325;
+	margin-bottom: 6vh;
+}
+.brand span {
+	color: #6affda;
+}
+.brand b {
+	color: #ffb039;
+	letter-spacing: 0.045em;
+	font-weight: 1000;
+}
+.stations,
+.maps,
+.levels {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 1vw;
+}
+.stations button {
+	background: linear-gradient(155deg, #355779, #142740 72%);
+	border: 3px solid #091732;
+	border-bottom: 6px solid var(--stripe);
+	box-shadow:
+		0 6px #061327,
+		inset 0 3px #6186a6;
+	border-radius: 18px;
+	position: relative;
+	color: var(--stripe);
+	font-size: clamp(13px, 1.65vw, 24px);
+	padding: 1em 0.3em;
+}
+.stations img,
+.products img {
+	display: block;
+	width: 95%;
+	height: min(19vh, 17vw);
+	object-fit: contain;
+	margin: 0 auto 10px;
+	filter: drop-shadow(0 7px 2px #0b1b34);
+}
+.stations button:hover {
+	transform: translateY(-4px);
+}
+#newGame {
+	background: linear-gradient(150deg, #a8541e, #482537);
+	color: #fff4cd;
+}
+.balance {
+	color: #ffd17d;
+	margin-top: 4vh;
+}
+#launch,
+#resumeRun {
+	background: #148261;
+	font-weight: 900;
+	padding: 0.7em 2em;
+}
+.setup {
+	background: #10233eed;
+	padding: clamp(14px, 2vw, 32px);
+	border: 3px solid #3b6582;
+	border-radius: 20px;
+}
+.setup header {
+	position: static;
+	gap: 2vw;
+	margin-bottom: 1.6em;
+}
+.setup h2 {
+	margin: 0;
+}
+.maps svg {
+	width: 100%;
+	border-radius: 7px;
+	display: block;
+	margin-bottom: 8px;
+}
+.levels small {
+	display: block;
+	margin-top: 5px;
+}
+#launch {
+	margin-top: 2em;
+}
+.products {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 2em;
+}
+#prefsDialog {
+	color: white;
+	background: transparent;
+	border: none;
+	padding: 0;
+	max-width: 96vw;
+	max-height: 94dvh;
+	overflow: auto;
+	border-radius: 14px;
+}
+#prefsDialog::backdrop {
+	background: #061526bb;
+}
+#prefsDialog #panel {
+	position: static;
+	width: min(620px, 94vw);
+	max-height: none;
+	padding: 20px;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+	overflow: visible;
+}
+#prefsDialog #panel > * {
+	grid-column: 1 / -1;
+}
+
+#prefsDialog #panel #x {
+	grid-column: 1 / -1;
+	position: sticky;
+	bottom: 0;
+	background: #19745e;
+}
+#prefsDialog details {
+	cursor: pointer;
+	background: #132944;
+	padding: 6px;
+	border-radius: 8px;
+}
+#prefs {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 9px 20px;
+}
+#prefs label {
+	display: flex;
+	align-items: center;
+}
+#prefs input[type="range"] {
+	width: 45%;
+}
+#swap {
+	display: flex;
+	gap: 2px;
+}
+#swap button {
+	flex: 1;
+	min-width: 0;
+	padding: 6px 0;
+	font-size: clamp(9px, 0.74vw, 14px);
+	border-radius: 6px;
+}
+#swap [aria-pressed="true"] {
+	background: #24749c;
+	color: #fff;
+}
+#towerRack:not([hidden]),
+#powerRack:not([hidden]) {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 0.45vh;
+	min-height: 0;
+	overflow: auto;
+	padding: 3px;
+}
+#towerRack .category {
+	grid-template-rows: auto;
+	grid-auto-rows: minmax(0, 1fr);
+	min-height: 110px;
+}
+#towerRack .category:has(.shop:nth-child(4)) {
+	flex: 1.45;
+	min-height: 158px;
+}
+#powerRack:not([hidden]) {
+	font-size: 0.86em;
+	text-align: center;
+}
+#powerRack img {
+	width: 95%;
+	max-height: 12vh;
+	object-fit: contain;
+}
+#powerRack button {
+	width: 100%;
+	margin: 4px 0;
+	padding: 5px;
+}
+#powerRack small {
+	display: block;
+}
+#traits {
+	padding: 6px 8px;
+	background: #0a203a;
+	border-left: 3px solid #71ebea;
+	border-radius: 4px;
+	font-size: 0.82em;
+	color: #a8f8ed;
+}
+#blueprints #info {
+	height: 7.8em;
+}
+#blueprints nav {
+	grid-template-columns: repeat(5, 1fr) auto;
+}
+#blueprints #return {
+	grid-column: 6;
+}
+.poop {
+	position: absolute;
+	transform: translate(-50%, -50%);
+	color: #ffe272;
+	font-size: clamp(10px, 0.9vw, 16px);
+	padding: 2px 5px;
+	background: #182944;
+	white-space: nowrap;
+}
+.poop svg {
+	width: 2em;
+	vertical-align: middle;
+}
+#endHome {
+	margin: 6px;
+}
+@media (max-width: 650px) {
+	.stations,
+	.maps,
+	.levels {
+		grid-template-columns: repeat(2, 1fr);
+	}
+	#prefs {
+		grid-template-columns: 1fr;
+	}
+}
+#tooltip {
+	position: fixed;
+	pointer-events: none;
+	z-index: 1000;
+	max-width: min(290px, 88vw);
+	padding: 12px 16px;
+	border: 2px solid #42607e;
+	border-radius: 9px;
+	box-shadow:
+		0 5px 0 #091427,
+		0 10px 24px #0005;
+	background: #102541;
+	color: #edf4fa;
+	font:
+		700 clamp(16px, 1.22vw, 21px) / 1.3 BarlowCondensed,
+		sans-serif;
+	text-align: left;
+}
+#tooltip b {
+	display: block;
+	text-transform: uppercase;
+	letter-spacing: 0.055em;
+	color: #ffce63;
+	font-size: 1.17em;
+}
+#tooltip div {
+	border-top: 1px solid #304867;
+	padding-top: 4px;
+	margin-top: 4px;
+}
+#tooltip .detect {
+	color: #6af2e4;
+}
+#tooltip .armor {
+	color: #ffbd75;
+}
+#tooltip .warn {
+	color: #ff998e;
+}
+.heroes {
+	display: flex;
+	gap: 12px;
+	justify-content: center;
+	margin: 16px auto 9px;
+}
+#lobby .heroes button,
+#heroBtn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+}
+#lobby .heroes img,
+#hud #heroBtn img {
+	width: clamp(32px, 5.8vh, 65px);
+	height: clamp(32px, 5.8vh, 65px);
+}
+#heroBtn {
+	font-size: clamp(10px, 0.86vw, 16px);
+	padding: 2px;
+	border-color: #eba44d;
+	color: #ffca64;
+}
+#heroBtn small {
+	display: block;
+}
+#heroInfo {
+	display: block;
+}
+#launch {
+	margin-top: 1em;
+}
+#lobby .setup .heroes button {
+	padding: 2px 14px;
+}
+.setup header {
+	margin-bottom: 12px;
+}
+.setup h3,
+.setup p {
+	margin: 8px 0;
+}
+@media (max-height: 660px) {
+	.setup {
+		font-size: 12px;
+		padding: 12px;
+		margin: 3vh auto;
+	}
+	.setup .maps svg {
+		height: 16vh;
+	}
+	.setup .maps button {
+		padding: 4px;
+	}
+	.terminal .heroes {
+		margin: 10px auto 5px;
+	}
+	.setup #launch {
+		margin-top: 7px;
+	}
+}
+
+#prefsDialog #panel > button {
+	grid-column: auto;
+}
+#hud .poop,
+#hud .poop:active {
+	pointer-events: auto;
+	transform: translate(-50%, -50%);
+	z-index: 1;
+}
+#hud header,
+#hud aside,
+#hud #panel {
+	z-index: 2;
+}
+#hud #panel.failed {
+	z-index: 12;
+}
+#hud .poop svg {
+	pointer-events: none;
+}

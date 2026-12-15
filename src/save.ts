@@ -6,7 +6,7 @@ export const slot =
 		? "1"
 		: localStorage.getItem("guest") || "1";
 export function encode(g: Game) {
-	return JSON.stringify({ version: 3, hash: g.hash(), data: g });
+	return JSON.stringify({ version: 4, hash: g.hash(), data: g });
 }
 function legacyHash(data: object) {
 	let h = 0;
@@ -31,7 +31,7 @@ export function decode(text: string) {
 			checksum = Math.imul(checksum ^ ch.charCodeAt(0), 16777619);
 		if (checksum >>> 0 !== hash) throw Error("Invalid legacy save");
 		g.playerXP = data.playerXP;
-		g.xp = [...data.xp, 0, 0, 0, 0];
+		g.xp = names.map((_, i) => data.xp[i] ?? 0);
 		g.lifetime = [...g.xp];
 		g.plans = (data.xp as number[]).map((x) =>
 			[0, 1, 2].map(
@@ -42,7 +42,7 @@ export function decode(text: string) {
 		return g;
 	}
 	if (
-		![2, 3].includes(version) ||
+		![2, 3, 4].includes(version) ||
 		!data ||
 		Object.keys(data).some((k) => !Object.hasOwn(g, k))
 	)
@@ -60,8 +60,39 @@ export function decode(text: string) {
 	const int = (n: number, max: number) =>
 		Number.isInteger(n) && n >= 0 && n <= max;
 	if (
-		!shape(version === 2 ? { ...data, chill: 0, rentals: 0 } : data, g) ||
-		(version === 3 &&
+		version === 4 &&
+		(!int(data.hero, 2) ||
+			!int(data.credits, Number.MAX_SAFE_INTEGER) ||
+			!Array.isArray(data.inventory) ||
+			data.inventory.length !== 2 ||
+			!data.inventory.every((n: number) => int(n, Number.MAX_SAFE_INTEGER)) ||
+			!Array.isArray(data.fixtures) ||
+			data.fixtures.length > 500 ||
+			data.fixtures.some(
+				(f: Game["fixtures"][number]) =>
+					!f ||
+					!int(f.kind, 1) ||
+					!int(f.id, Number.MAX_SAFE_INTEGER) ||
+					!Number.isFinite(f.x) ||
+					!Number.isFinite(f.y),
+			))
+	)
+		throw Error("Invalid inventory");
+	if (
+		!shape(version < 4 ? { ...g, ...data, map: 0, bins: {} } : data, g) ||
+		(version === 4 &&
+			(!int(data.map, 3) ||
+				!data.bins ||
+				Array.isArray(data.bins) ||
+				Object.entries(data.bins).some(
+					([id, v]) =>
+						!/^\d+$/.test(id) ||
+						!v ||
+						!["count", "made", "age", "scrap"].every((key) =>
+							int((v as Record<string, number>)[key], Number.MAX_SAFE_INTEGER),
+						),
+				))) ||
+		(version >= 3 &&
 			(!int(data.chill, 450) || !int(data.rentals, Number.MAX_SAFE_INTEGER))) ||
 		!["", "Shipment secured", "Line breached"].includes(data.status) ||
 		data.towers.length > 500 ||
@@ -69,7 +100,7 @@ export function decode(text: string) {
 		data.towers.some(
 			(t: ReturnType<typeof tower>) =>
 				!shape(t, tower({ x: 0, y: 0 }, 0, 1)) ||
-				!int(t.k, names.length - 1) ||
+				!(int(t.k, 9) || t.k === 12 + data.hero) ||
 				!int(t.mode, 8) ||
 				!t.tiers.every((n) => int(n, 5)),
 		) ||
@@ -79,7 +110,8 @@ export function decode(text: string) {
 		) ||
 		!data.pending.every((n: number) => int(n, 4313) && n % 100 < 14) ||
 		![40, 60, 80, 100].includes(data.target) ||
-		data.plans.length !== (version === 2 ? 4 : names.length) ||
+		data.plans.length !==
+			(version === 2 ? 4 : version === 3 ? 8 : names.length) ||
 		data.plans.some(
 			(row: number[]) =>
 				!Array.isArray(row) || row.length !== 3 || row.some((n) => !int(n, 5)),
@@ -91,7 +123,7 @@ export function decode(text: string) {
 		data.fx.some(
 			(f: Game["fx"][number]) =>
 				!f ||
-				!int(f.k, names.length - 1) ||
+				!int(f.k, 14) ||
 				!shape(f.a, { x: 0, y: 0 }) ||
 				!shape(f.b, { x: 0, y: 0 }) ||
 				!Number.isFinite(f.life),
@@ -103,23 +135,27 @@ export function decode(text: string) {
 		throw Error("Invalid data");
 	Object.assign(g, data);
 	if (
-		(version === 2 ? legacyHash(data) : g.hash()) !== hash ||
+		(version < 4 ? legacyHash(data) : g.hash()) !== hash ||
 		g.sandbox ||
 		!Number.isInteger(g.wave) ||
 		g.wave < 0 ||
 		g.wave > Number.MAX_SAFE_INTEGER ||
 		g.xp.length !== g.plans.length ||
 		!Array.isArray(g.towers) ||
-		g.towers.some(
-			(t) => t.tiers.length !== 3 || t.k < 0 || t.k >= names.length,
-		) ||
+		g.towers.some((t) => t.tiers.length !== 3 || t.k < 0 || t.k > 14) ||
 		![1, 2, 3].includes(g.speed)
 	)
 		throw Error("Invalid backup");
-	if (version === 2) {
+	if (version < 4) {
+		g.credits = 0;
+		g.fixtures = [];
+		g.inventory = [2, 0];
+		g.map = 0;
+		g.bins = {};
+		const extension = names.slice(g.plans.length);
 		for (const row of [g.work, g.investment, g.lifetime, g.lastXP, g.xp])
-			row.push(0, 0, 0, 0);
-		g.plans.push(...names.slice(4).map(() => [0, 0, 0]));
+			row.push(...extension.map(() => 0));
+		g.plans.push(...extension.map(() => [0, 0, 0]));
 	}
 	return g;
 }

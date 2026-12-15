@@ -8,8 +8,10 @@ export const names = [
 		"LiDAR",
 		"Flux Coil",
 		"Spool Mill",
+		"Melt Pump",
+		"Signal Hub",
 	],
-	cost = [150, 300, 200, 450, 250, 275, 375, 500];
+	cost = [150, 300, 200, 550, 250, 275, 375, 500, 325, 400];
 export const modes = [
 	"First",
 	"Last",
@@ -30,7 +32,7 @@ export function tower(p: Point, k: number, id: number) {
 		price: 0,
 		id,
 		k,
-		spent: cost[k],
+		spent: cost[k] ?? 0,
 		tiers: [0, 0, 0],
 		mode: 0,
 		cool: 0,
@@ -46,21 +48,35 @@ export function tower(p: Point, k: number, id: number) {
 }
 export type Tower = ReturnType<typeof tower>;
 export function range(t: Tower) {
-	return [17, 22, 14, 17, 16, 21, 18, 16][t.k] + t.tiers[0] * 1.5;
+	return (
+		[17, 22, 14, 17, 16, 21, 18, 16, 21, 17, 18, 14, 19, 22, 17][t.k] +
+		t.tiers[0] * 1.5
+	);
 }
 export function spec(t: Tower) {
+	if (t.k >= 12) {
+		const level = heroLevel(t),
+			i = t.k - 12;
+		return {
+			range: range(t),
+			damage: [2, 1, 1][i] * (1 + level * 0.45),
+			period: [29, 21, 37][i] - level,
+			pierce: [1, 2, 4][i] + Math.floor(level / 3),
+			income: 0,
+		};
+	}
 	const [a, b, c] = t.tiers;
 	const damage =
-		[1, 2, 1, 0, 1, 0, 1, 0][t.k] *
+		[1, 2, 1, 0, 1, 0, 1, 0, 3, 0][t.k] *
 		[1, 2, 3, 5, 9, 19][c] *
 		[1, 1, 1, 1.5, 3, 7][a];
 	const period =
 		t.k === 3
-			? [150, 138, 126, 110, 95, 80][b]
+			? [120, 96, 75, 55, 38, 25][b]
 			: Math.max(
 					2,
 					Math.round(
-						[20, 25, 38, 150, 32, 42, 35, 210][t.k] /
+						[20, 25, 38, 150, 32, 42, 35, 210, 42, 30][t.k] /
 							[1, 1.35, 1.85, 2.6, 4, 7][b],
 					),
 				);
@@ -69,30 +85,63 @@ export function spec(t: Tower) {
 		period,
 		range: range(t),
 		pierce:
-			[2, 3, 5, 0, 4, 3, 3, 0][t.k] +
-			(t.k === 3 || t.k === 7 ? 0 : Math.floor(c / 2) + b),
-		income:
-			t.k === 7
-				? 8 + a * 2 + c * 4
-				: t.k === 3
-					? [6, 9, 13, 21, 35, 60][a] + c * 3
-					: 0,
+			[2, 3, 5, 0, 4, 3, 3, 0, 4, 0][t.k] +
+			(t.k === 9 || t.k === 3 || t.k === 7 ? 0 : Math.floor(c / 2) + b),
+		income: t.k === 7 ? 8 + a * 2 + c * 4 : t.k === 3 ? yieldCount(t) * 20 : 0,
 	};
 }
 
 export const categories = [
-	{ name: "Damage", ids: [0, 1] },
+	{ name: "Damage", ids: [0, 1, 8] },
 	{ name: "Control", ids: [2, 4] },
-	{ name: "Support", ids: [5, 6] },
+	{ name: "Support", ids: [5, 6, 9] },
 	{ name: "Economy", ids: [3, 7] },
 ];
 export const roles = [
 	"Rapid multi-hit rivets",
 	"Heat builds against plating",
 	"Chills and cracks plates",
-	"Income and shared scanning",
+	"Click filament piles to collect 20 g per poop",
 	"Slows groups with sticky resin",
 	"Reveals clear hulls and marks targets for +50% damage",
 	"Weakens armour for nearby attacks",
 	"Generates filament and pays a round bonus",
+	"Liquid only • molten jets heat armoured hulls",
+	"Land or liquid • nearby towers detect clear hulls and penetrate plates",
 ];
+export const heroes = [
+	{
+		name: "Forge",
+		role: "Triple damage to armour",
+		skill: "Overheat",
+		effect: "Triple attack damage for 6s",
+	},
+	{
+		name: "Glitch",
+		role: "Detects and reveals clear or cloaked hulls",
+		skill: "Trace",
+		effect:
+			"Permanently reveal and mark all current enemies for 8s of bonus damage",
+	},
+	{
+		name: "Tundra",
+		role: "Slows groups and pauses repairs",
+		skill: "Whiteout",
+		effect: "Freeze the line for 2s, or 0.7s for bosses",
+	},
+];
+export const heroLevel = (t: Tower) => Math.min(10, 1 + Math.floor(t.xp / 4));
+// Passive machines use the idle chain counter for completed production rounds.
+export function yieldCount(t: Tower) {
+	const [a, b, c] = t.tiers,
+		investment = a + b + c;
+	const maturity =
+		Number(t.chain >= 3) +
+		Number(investment >= 2 && t.chain >= 8) +
+		Number(investment >= 4 && t.chain >= 15) +
+		2 * Number(investment >= 5 && t.chain >= 25);
+	const capacity = Math.max(a, c);
+	return (
+		1 + a + c + maturity + (capacity >= 4 ? 3 : 0) + (capacity === 5 ? 3 : 0)
+	);
+}

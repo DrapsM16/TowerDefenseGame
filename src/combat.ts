@@ -1,9 +1,9 @@
-import { at, dist, length, type Point } from "./map";
+import { at, dist, maps, type Point } from "./map";
 import type { Game } from "./sim";
 import { range, spec, type Tower } from "./towers";
 import { contents, hull, scaling, speeds } from "./line";
 export { kinds } from "./line";
-export function enemy(code: number, id: number, w: number, d = 0) {
+export function enemy(code: number, id: number, w: number, d = 0, map = 0) {
 	const k = code % 100,
 		flags = Math.floor(code / 100) % 10,
 		[hpScale, speed] = scaling(w);
@@ -14,7 +14,7 @@ export function enemy(code: number, id: number, w: number, d = 0) {
 				[0, 500, 2500, 10000][k - 10] || 0,
 			) * hpScale;
 	return {
-		...at(d),
+		...at(d, map),
 		d,
 		k,
 		id,
@@ -59,13 +59,13 @@ export const ready = (t: Tower) => !t.left || t.path >= 0;
 export const hidden = (e: Enemy) =>
 	(e.clear || e.cloak > 0) && !e.scan && !e.identified;
 export const visible = (t: Tower, e: Enemy) =>
-	t.k === 5 || !hidden(e) || t.tiers[0] >= 2;
+	t.k === 5 || t.k === 13 || !hidden(e) || (t.k < 10 && t.tiers[0] >= 2);
 function event(g: Game, e: Enemy, kind: string) {
 	if (g.events.length < 90)
 		g.events.push({ x: e.x, y: e.y, k: e.k, life: 11, kind });
 }
 function credit(g: Game, t: Tower, n: number) {
-	if (n > 0 && !g.sandbox) {
+	if (t.k < 10 && n > 0 && !g.sandbox) {
 		g.work[t.k] += n;
 		t.xp += n;
 	}
@@ -87,15 +87,39 @@ function phase(g: Game, e: Enemy) {
 		for (let j = 0; j < 3; j++)
 			g.spawn(e.k === 13 ? 9 : 4, Math.max(0, e.d - j * 3));
 }
+export function linked(g: Game, t: Tower) {
+	let best: Tower | undefined;
+	for (const r of g.towers)
+		if (
+			r.k === 9 &&
+			ready(r) &&
+			r !== t &&
+			dist(r, t) <= range(r) &&
+			(!best || r.spent > best.spent)
+		)
+			best = r;
+	return best;
+}
 export function hit(g: Game, t: Tower, e: Enemy, power: number, extra = true) {
 	if (e.dead) return;
 	const [, b, c] = t.tiers;
 	e.repair = 0;
+	if (t.k === 8 && e.armor) e.heat = Math.min(10, e.heat + 2 + c);
 	if (t.k === 1 && e.armor) e.heat = Math.min(10, e.heat + 1 + c);
 	if (t.k === 2 && c >= 2) e.corrosion = Math.max(e.corrosion, c);
 	if (e.armor > 0) {
+		const hub = linked(g, t);
 		const mult =
-			(t.k === 0 ? (c >= 3 ? 3 : 0.5) : t.k === 1 ? 1 + e.heat * 0.17 : 0.7) *
+			(hub ? 2 + hub.tiers[2] * 0.5 : 1) *
+			(t.k === 12
+				? 3
+				: t.k === 0
+					? c >= 3
+						? 3
+						: 0.5
+					: t.k === 1 || t.k === 8
+						? 1 + e.heat * 0.17
+						: 0.7) *
 			(1 + e.corrosion * 0.32) *
 			(e.slow ? 1.6 : 1);
 		const loss = Math.min(e.armor, power * mult);
@@ -146,12 +170,15 @@ export function hit(g: Game, t: Tower, e: Enemy, power: number, extra = true) {
 		);
 		if (fresh) {
 			t.kills++;
-			const reward = Math.min(1, 18 / Math.max(18, g.wave - 42));
+			const reward =
+				Math.min(1, 18 / Math.max(18, g.wave - 42)) * (g.wave > 80 ? 0.55 : 1);
 			g.pay((k >= 10 ? 100 : k === 9 ? 4 : 1) * reward);
 			for (const r of g.towers)
 				if (r.k === 3 && r.tiers[0] === 5 && dist(r, e) <= range(r)) {
-					g.pay(3 * reward);
-					credit(g, r, 1);
+					const bin = g.drop(r, 0);
+					if (bin.scrap < 60 && ++bin.scrap % 10 === 0) {
+						g.drop(r, 1);
+					}
 				}
 		}
 		if (!children.length) {
@@ -203,25 +230,27 @@ function attack(g: Game, t: Tower) {
 	const [a, b, c] = t.tiers,
 		s = spec(t);
 	if (t.k === 7) {
+		if (t.focus >= 4 + b + Math.min(4, Math.floor(t.chain / 6))) return;
+		t.focus = Math.max(0, t.focus) + 1;
 		const amount =
 			s.income +
 			(a === 5
-				? g.towers.filter((q) => q !== t && ready(q) && dist(q, t) <= s.range)
-						.length * 3
+				? Math.min(
+						8,
+						g.towers.filter((q) => q !== t && ready(q) && dist(q, t) <= s.range)
+							.length,
+					) * 3
 				: 0);
 		g.pay(amount);
+		g.onMachine?.(7, t.tiers);
 		credit(g, t, amount);
 		t.cool = s.period;
 		return;
 	}
-	if (t.k === 3) {
-		g.pay(s.income);
-		credit(g, t, s.income);
-		t.cool = s.period;
-		return;
-	}
+	if (t.k === 3 || t.k === 9) return;
+	const hub = linked(g, t);
 	const targets = g.enemies.filter(
-		(e) => !e.dead && visible(t, e) && dist(t, e) <= s.range,
+		(e) => !e.dead && (hub || visible(t, e)) && dist(t, e) <= s.range,
 	);
 	if (!targets.length) {
 		t.chain = 0;
@@ -254,8 +283,18 @@ function attack(g: Game, t: Tower) {
 		)
 		.sort((x, y) => y.active - x.active || y.tiers[1] - x.tiers[1])[0];
 	const boost = helper ? (helper.active ? 2 : 1 + helper.tiers[1] * 0.06) : 1;
-	t.cool = s.period;
-	let power = s.damage * boost;
+	t.cool = Math.max(
+		1,
+		Math.round(s.period / (1 + (hub?.tiers[1] ?? 0) * 0.09)),
+	);
+	g.onMachine?.(t.k, t.tiers);
+	if (hub) g.onMachine?.(9, hub.tiers);
+	let power =
+		(t.k === 12 && t.active ? 3 : 1) *
+		s.damage *
+		boost *
+		(hub?.tiers[2] === 5 ? 1.6 : 1);
+	if (hub?.tiers[1] === 5 && ++hub.chain % 5 === 0) power *= 2;
 	if (t.k === 1 && a === 5) power *= 1 + Math.min(12, t.chain * 0.4);
 	for (const [lane, e] of targets
 		.slice(
@@ -274,6 +313,17 @@ function attack(g: Game, t: Tower) {
 			tiers: [a, b, c],
 			lane,
 		});
+		if (hub) {
+			credit(g, hub, 0.35);
+			if (hub.tiers[0] === 5) e.identified = true;
+		}
+		if (t.k === 13) e.scan = Math.max(e.scan, 90);
+		if (t.k === 14) e.slow = 70;
+		if (t.k === 8) {
+			if (a === 5) e.mark = 120;
+			if (b === 5) e.slow = 65;
+			if (c === 5 && e.armor) e.corrosion = 5;
+		}
 		if (hidden(e) && !e.scanPaid) {
 			credit(g, t, 3);
 			event(g, e, "scan");
@@ -324,7 +374,8 @@ function attack(g: Game, t: Tower) {
 		}
 		const old = g.work[t.k];
 		hit(g, t, e, power);
-		if (helper) credit(g, helper, (g.work[t.k] - old) * (1 - 1 / boost));
+		if (helper && t.k < 10)
+			credit(g, helper, (g.work[t.k] - old) * (1 - 1 / boost));
 	}
 }
 export function combat(g: Game) {
@@ -371,8 +422,8 @@ export function combat(g: Game) {
 				(e.slow ? 0.7 : 1) *
 				(e.warning ? 0.45 : 1 + e.phase * 0.15);
 		if (e.slow) e.slow--;
-		Object.assign(e, at(e.d));
-		if (e.d >= length) {
+		Object.assign(e, at(e.d, g.map));
+		if (e.d >= (maps[g.map].route.length - 1) / 4) {
 			e.dead = true;
 			g.lives = Math.max(
 				0,
@@ -386,7 +437,8 @@ export function combat(g: Game) {
 			const t = g.towers.find((z) => z.id === r.id);
 			if (t)
 				for (const e of g.enemies)
-					if (visible(t, e) && dist(r, e) < 3) hit(g, t, e, 3);
+					if ((visible(t, e) || linked(g, t)) && dist(r, e) < 3)
+						hit(g, t, e, 3);
 		}
 	g.enemies = g.enemies.filter((e) => !e.dead);
 }

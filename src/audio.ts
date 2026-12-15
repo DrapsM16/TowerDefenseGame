@@ -2,6 +2,7 @@ import type { Game } from "./sim";
 type Bus = "destruction" | "music" | "effects" | "ambient" | "ui";
 export const prefs = {
 	destruction: 50,
+	shots: 40,
 	autoPause: false,
 	music: 30,
 	effects: 45,
@@ -96,4 +97,36 @@ export function music(g: Game) {
 	if (active && g.wave > 12 && beat % 2) tone("music", n * 2, 0.09);
 	if (active && boss) tone("music", n / 2, 0.19, "sawtooth");
 	beat++;
+}
+
+import { samples } from "./voices";
+const clips = new Map<string, AudioBuffer>(),
+	lastShot = new Map<number, number>();
+let shots = 0;
+export function machineSound(k: number, tiers: number[], demo = false) {
+	if (!ctx || !prefs.shots || document.hidden || shots >= 10) return;
+	const now = ctx.currentTime;
+	if (!demo && now - (lastShot.get(k) ?? -1) < (k === 9 ? 0.28 : 0.06)) return;
+	lastShot.set(k, now);
+	const key = [k, ...tiers].join();
+	let buffer = clips.get(key);
+	if (!buffer) {
+		const data = samples(k, tiers, ctx.sampleRate);
+		buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
+		buffer.getChannelData(0).set(data);
+		if (clips.size >= 128) clips.clear();
+		clips.set(key, buffer);
+	}
+	const src = ctx.createBufferSource(),
+		gain = ctx.createGain();
+	src.buffer = buffer;
+	gain.gain.value = (prefs.shots * 0.00165) / Math.sqrt(1 + shots * 0.6);
+	src.connect(gain).connect(ctx.destination);
+	shots++;
+	src.onended = () => {
+		shots--;
+		src.disconnect();
+		gain.disconnect();
+	};
+	src.start();
 }

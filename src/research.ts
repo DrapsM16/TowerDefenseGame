@@ -1,3 +1,4 @@
+import { capability } from "./paths";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -8,7 +9,7 @@ import { Game } from "./sim";
 import { names, tower, type Tower, spec } from "./towers";
 import { paths, unlock, details } from "./paths";
 import { badge } from "./badges";
-import { prefs, sound } from "./audio";
+import { prefs, sound, machineSound } from "./audio";
 const dialog = document.createElement("dialog");
 dialog.id = "blueprints";
 document.body.append(dialog);
@@ -45,6 +46,7 @@ function preview() {
 		sim.tick = Math.floor(sec * 30);
 		const v = sim.tick % Math.min(25, spec(current).period);
 		sim.fx =
+			current.k === 9 ||
 			current.k === 3 ||
 			current.k === 7 ||
 			(sec % 4 < 2 && !prefs.motion) ||
@@ -61,11 +63,15 @@ function preview() {
 						},
 					];
 		e.clear =
+			current.k === 9 ||
 			current.k === 5 ||
 			current.k === 3 ||
 			(current.k !== 7 && current.tiers[0] >= 2);
 		e.scan = e.clear && (current.k !== 3 || current.tiers[1] >= 1) ? 90 : 0;
-		e.full = current.k !== 7 && current.k !== 3 && current.tiers[2] ? 10 : 0;
+		e.full =
+			current.k !== 9 && current.k !== 7 && current.k !== 3 && current.tiers[2]
+				? 10
+				: 0;
 		e.armor = e.full * (prefs.motion ? 0.6 : 1 - (sec % 2) / 2);
 		show([current]);
 		targets(sim);
@@ -91,9 +97,10 @@ export function description(t: Tower, p: number, tier: number) {
 		b = spec(after);
 	return [
 		details(before, p),
+		capability(after),
 		...Object.entries(a).flatMap(([key, x]) => {
 			const y = b[key as keyof typeof b];
-			if (x === y) return [];
+			if (x === y || t.k === 9 || (t.k === 3 && key === "period")) return [];
 			return key === "period"
 				? [`${(30 / x).toFixed(2)} → ${(30 / y).toFixed(2)}/s`]
 				: [`${key} ${x} → ${y}`];
@@ -188,7 +195,8 @@ export function research(
 				const t = j + 1,
 					b = document.createElement("button");
 				b.id = `bp${i}${t}`;
-				b.title = description(sample(base, i, j), i, t);
+				b.dataset.head = name;
+				b.dataset.tip = description(sample(base, i, j), i, t);
 				b.innerHTML =
 					badge(k, i, t) +
 					name +
@@ -200,6 +208,7 @@ export function research(
 					if (!pinned) choose(i, t);
 				};
 				b.onclick = () => {
+					machineSound(k, sample(base, i, t).tiers, true);
 					pinned = true;
 					choose(i, t);
 				};
