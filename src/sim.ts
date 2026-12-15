@@ -1,13 +1,18 @@
 import {fits,type Point} from "./map"; import {tower,type Tower,cost} from "./towers"
 export class Game {
+ queue(t:Tower,path:number,price:number){if(t.left||!this.towers.includes(t)||price>this.cash)return false
+ t.path=path;t.price=price;this.cash-=price;t.duration=t.left=this.running?[15,23,30,45,90][t.tiers[path]]:0
+ if(!t.left)this.finish(t);return true}
+ finish(t:Tower){if(t.path>=0){t.tiers[t.path]++;t.spent+=t.price}t.left=t.price=0;t.path=-1}
+ cancel(t:Tower){if(!this.towers.includes(t)||!t.left)return;this.cash+=t.price;if(t.path<0)this.towers.splice(this.towers.indexOf(t),1);t.path=-1;t.price=t.left=0}
  lives=200;cash=750;wave=0;running=false;auto=false;id=0;towers:Tower[]=[]
  reason(p:Point,k:number){return !fits(p,this.towers)?'Clear the belt, machines and edges':this.cash<cost[k]?'Need more filament':''}
- place(p:Point,k:number){if(!cost[k]||this.reason(p,k))return;let t=tower(p,k,++this.id);this.cash-=cost[k];this.towers.push(t);return t}
- sell(t:Tower){if(this.towers.includes(t)){this.cash+=Math.floor(t.spent*.7);this.towers=this.towers.filter(q=>q!==t)}}
+ place(p:Point,k:number){if(!cost[k]||this.reason(p,k))return;let t=tower(p,k,++this.id);if(this.running){t.left=t.duration=45;t.price=cost[k]}this.cash-=cost[k];this.towers.push(t);return t}
+ sell(t:Tower){if(!t.left&&this.towers.includes(t)){this.cash+=Math.floor(t.spent*.7);this.towers=this.towers.filter(q=>q!==t)}}
  play(){this.running=true;this.paused=false}
  tick=0; seed=42; paused=true; speed=1
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296}
- step(){this.tick++}
+ step(){this.tick++;for(const t of this.towers)if(t.left&&!--t.left)this.finish(t)}
  hash(){let h=0;for(const c of JSON.stringify(this)) h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
 }
 export class Clock {

@@ -22,7 +22,7 @@ function close(){choice=-1;pick=undefined;panel.hidden=true;mouse=undefined;docu
 function select(t:Tower){close();pick=t;panel.hidden=false
 panel.innerHTML='<div class="row"><h2 class="grow">'+names[t.k]+'</h2>'+btn('x','Close','×')+'</div><small id="stats"></small><select id="target">'+modes.map((s,i)=>'<option '+(t.mode===i?'selected':'')+'>'+s+'</option>').join('')+'</select><div id="paths"></div>'+btn('sell','Sell tower','Sell • '+Math.floor(t.spent*.7)+' g')
 el('target').onchange=e=>t.mode=(e.target as HTMLSelectElement).selectedIndex
-el('sell').onclick=()=>{g.sell(t);close()};el('x').onclick=close}
+el('sell').onclick=()=>{if(t.left)g.cancel(t);else g.sell(t);close()};el('x').onclick=close}
 function resize(){engine.resize();world.resize()}
 window.onresize=resize
 function toggle(){inspect=!inspect;if(inspect){prior=g.paused;g.paused=true;close()}else g.paused=prior
@@ -42,7 +42,7 @@ function label(id:string,v:string|number){if(el(id).textContent!==String(v))el(i
 function hud(){
 label('hp',g.lives);label('grams',g.cash);label('wave','▰ '+g.wave+' / 40');label('speed',g.speed+'×');el('auto').classList.toggle('on',g.auto)
 label('note',choice>=0?(mouse&&g.reason(mouse,choice)||'Click to print • Shift snaps • Esc cancels'):g.paused?'▶ Start wave   •   I to inspect':'')
-if(pick)label('stats',Math.round(pick.damage)+' DMG • '+pick.kills+' recycled • '+Math.floor(pick.xp)+' XP')
+if(pick)label('sell',pick.left?'Cancel print +'+pick.price+' g':'Sell • '+Math.floor(pick.spent*.7)+' g');if(pick)label('stats',Math.round(pick.damage)+' DMG • '+pick.kills+' recycled • '+Math.floor(pick.xp)+' XP')
 }
 Object.assign(window,{state:()=>g})
 engine.runRenderLoop(()=>{clock.advance(g,Math.min(engine.getDeltaTime(),250));world.move(g.tick/30);draw(g.towers,choice>=0&&mouse?tower(mouse,choice,-1):pick,!mouse||!g.reason(mouse,choice),choice>=0);hud();scene.render()})

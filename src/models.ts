@@ -17,10 +17,19 @@ export function models(w:ReturnType<typeof art>){
  return {p,head}
  }
  const units=new Map<number,ReturnType<typeof make>>()
+ const nozzles=new Map<number,ReturnType<typeof group>>()
+ function print(t:Tower,u:ReturnType<typeof make>){
+ const f=1-t.left/(t.duration||1)
+ if(t.path<0)u.p.scaling.y=.03+.97*f
+ let n=nozzles.get(t.id)
+ if(!t.left){if(n){n.dispose();nozzles.delete(t.id)}return}
+ if(!n){n=group();nozzles.set(t.id,n);box(ink,0,0,4,2.5,2.5,3,n);box(colors[0],0,0,4,2.8,2.8,2,n);disk(gold,0,0,2,.65,1,n);disk('ffe734',0,0,.8,.14,1.6,n);box(ink,0,0,18,1,1,26,n)}
+ n.position.set(t.x+1.1*Math.sin(36*f),t.path<0?f*3.7:4,-t.y+1.1*Math.cos(24*f))
+ }
  const radius=disk('8fecff.23',0,0,.42,1,.04),foot=disk('90ff74.55',0,0,.48,2.44,.05)
  function draw(ts:Tower[],preview?:Tower,ok=true,ghost=false){
- for(const [id,u] of units)if(!ts.some(t=>t.id===id)){u.p.dispose();units.delete(id)}
- for(const t of ts){let u=units.get(t.id);if(!u){u=make(t);units.set(t.id,u)}u.head.rotation.y=t.aim}
+ for(const [id,u] of units)if(!ts.some(t=>t.id===id)){nozzles.get(id)?.dispose();nozzles.delete(id);u.p.dispose();units.delete(id)}
+ for(const t of ts){let u=units.get(t.id);if(!u){u=make(t);units.set(t.id,u)}print(t,u);u.head.rotation.y=t.aim}
  radius.setEnabled(!!preview);foot.setEnabled(!!preview&&ghost)
  if(preview){const t=preview;radius.position.set(t.x,.42,-t.y);radius.scaling.set(range(t),1,range(t));foot.position.set(t.x,.5,-t.y);foot.material=w.mat(ok?'90ff74.55':'ff2323.8')}
  }
