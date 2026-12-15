@@ -244,10 +244,10 @@
 	height: 7.8em;
 }
 #blueprints nav {
-	grid-template-columns: repeat(5, 1fr) auto;
+	grid-template-columns: repeat(6, 1fr) auto;
 }
 #blueprints #return {
-	grid-column: 6;
+	grid-column: 7;
 }
 .poop {
 	position: absolute;

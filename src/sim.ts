@@ -80,7 +80,7 @@ export class Game {
 		return true;
 	}
 	deploy(p: Point, i: number) {
-		if (!powers[i] || this.status || this.reason(p, i + 10)) return false;
+		if (!powers[i] || this.status || this.reason(p, i + 15)) return false;
 		if (!this.sandbox) this.inventory[i]--;
 		this.fixtures.push({ ...p, id: ++this.id, kind: i });
 		this.autoCollect();
@@ -91,7 +91,7 @@ export class Game {
 			if (!f.kind)
 				for (const t of this.towers)
 					if (t.k === 3 && dist(t, f) <= powers[0].range) {
-						if (this.collect(t.id)) this.onMachine?.(10, [0, 0, 0]);
+						if (this.collect(t.id)) this.onMachine?.(15, [0, 0, 0]);
 					}
 	}
 	nextMatch(map: number, target: number) {
@@ -119,18 +119,60 @@ export class Game {
 	map = 0;
 	bins: Record<
 		number,
-		{ count: number; made: number; scrap: number; age: number }
+		{
+			count: number;
+			made: number;
+			scrap: number;
+			age: number;
+			curls?: { x: number; y: number; n: number }[];
+			serial?: number;
+		}
 	> = {};
 	drop(t: Tower, n: number) {
 		this.bins[t.id] ??= { count: 0, made: 0, scrap: 0, age: 0 };
 		const bin = this.bins[t.id];
+		if (n > 0) {
+			bin.curls ??= [];
+			const curls = bin.curls;
+			if (!curls.length && bin.count)
+				curls.push({ x: t.x, y: t.y + 3, n: bin.count });
+			const seed = (bin.serial ?? 0) + 1;
+			bin.serial = seed;
+			const angle =
+				(Math.sin(t.id * 513 + seed * 271 + this.wave * 137) * 43758.54) %
+				(Math.PI * 2);
+			// Use a separate seeded scatter so pickups never change the wave RNG.
+			let best = -Infinity,
+				x = t.x,
+				y = t.y;
+			if (curls.length < 8) {
+				for (let i = 0; i < 28; i++) {
+					const a = angle + i * 2.39996,
+						r = 4.4 + 2.1 * Math.abs(Math.sin(seed * 42 + t.id + i));
+					const q = { x: t.x + r * Math.cos(a), y: t.y + r * Math.sin(a) };
+					if (q.x < 4 || q.x > 116 || q.y < 10 || q.y > 70) continue;
+					let clearance = 7;
+					for (const other of curls)
+						clearance = Math.min(clearance, dist(q, other));
+					for (const other of this.towers)
+						clearance = Math.min(clearance, dist(q, other) - 0.6);
+					if (clearance > best) {
+						best = clearance;
+						x = q.x;
+						y = q.y;
+					}
+					if (best >= 4.2) break;
+				}
+				curls.push({ x, y, n });
+			} else curls[seed % 8].n += n;
+		}
 		bin.count += n;
 		if (n > 0) this.onMachine?.(3, t.tiers);
 		if (
 			n > 0 &&
 			this.fixtures.some((f) => !f.kind && dist(f, t) <= powers[0].range)
 		) {
-			if (this.collect(t.id)) this.onMachine?.(10, [0, 0, 0]);
+			if (this.collect(t.id)) this.onMachine?.(15, [0, 0, 0]);
 		}
 		if (!this.sandbox) this.work[3] += 20 * n;
 		return bin;
@@ -164,12 +206,18 @@ export class Game {
 				),
 			);
 	}
-	collect(id: number) {
+	collect(id: number, curl?: Point & { n: number }) {
 		const bin = this.bins[id];
 		if (!bin?.count) return 0;
-		const grams = 20 * bin.count;
+		let n = bin.count;
+		if (curl && bin.curls?.length) {
+			const i = bin.curls.indexOf(curl);
+			if (i < 0) return 0;
+			n = bin.curls.splice(i, 1)[0].n;
+		} else bin.curls = [];
+		const grams = 20 * n;
 		this.cash += grams;
-		bin.count = 0;
+		bin.count -= n;
 		return grams;
 	}
 	chill = 0;
@@ -323,14 +371,14 @@ export class Game {
 					for (const e of this.enemies)
 						if (dist(e, f) <= powers[1].range) {
 							e.slow = Math.max(e.slow, 90);
-							this.onMachine?.(11, [0, 0, 0]);
+							this.onMachine?.(16, [0, 0, 0]);
 						}
 		if (this.pending.length && this.delay-- <= 0) {
 			this.spawn(this.pending.shift() ?? 0);
 			this.delay = Math.max(3, Math.ceil(24 / (1 + this.wave * 0.022)));
 		}
 		for (const t of this.towers)
-			if (t.k < 10 && (!t.left || t.path >= 0)) this.investment[t.k] += t.spent;
+			if (t.k < 12 && (!t.left || t.path >= 0)) this.investment[t.k] += t.spent;
 		for (const t of this.towers) this.produce(t);
 		combat(this);
 		if (this.chill) this.chill--;
@@ -376,7 +424,7 @@ export class Game {
 	enemies: Enemy[] = [];
 	fx: Fx[] = [];
 	trails: (Point & { life: number; id: number })[] = [];
-	spawn(k: number, d = 0) {
+	spawn(k: number, d = 0): Enemy {
 		const e = enemy(k, ++this.id, this.wave, d, this.map);
 		this.enemies.push(e);
 		if (e.k >= 10)
@@ -421,14 +469,14 @@ export class Game {
 		if (error) return error;
 		if (!fits(p, [...this.towers, ...this.fixtures], this.map))
 			return "Clear the belt, machines and edges";
-		if (k >= 12)
+		if (k >= 12 && k < 15)
 			return this.champion
 				? "Hero already deployed"
 				: this.cash < 300
 					? "Need 300 g"
 					: "";
-		if (k >= 10)
-			return this.sandbox || this.inventory[k - 10]
+		if (k >= 15)
+			return this.sandbox || this.inventory[k - 15]
 				? ""
 				: "Buy an ability first";
 		return this.cash < this.base(p, k) ? "Need more filament" : "";

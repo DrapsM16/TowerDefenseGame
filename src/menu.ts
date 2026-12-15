@@ -32,7 +32,7 @@ export function home(
 		hero = g.hero;
 	function front() {
 		lobby.innerHTML = `<section class="terminal"><div class="brand">DRAPS<span>LABS</span><br><b>DEFENSE</b></div>
- <div class="stations">${machine("newGame", "▶ Play", "0,2,2,0", "#ffae32")}${machine("library", "Blueprints", "5,1,0,2", "#54d5ff")}${machine("store", "Abilities", "10,0,0,0", "#f588cf")}${machine("workshop", "Settings", "7,0,2,0", "#ba9dff")}</div>
+ <div class="stations">${machine("newGame", "▶ Play", "0,2,2,0", "#ffae32")}${machine("library", "Blueprints", "5,1,0,2", "#54d5ff")}${machine("store", "Abilities", "15,0,0,0", "#f588cf")}${machine("workshop", "Settings", "7,0,2,0", "#ba9dff")}</div>
  <p class="balance">◆ ${g.credits} Factory Credits</p>${active ? `<button id="resumeRun">Resume • ${maps[g.map].name} / Wave ${g.wave}</button>` : ""}</section>`;
 		get("newGame").onclick = select;
 		get("library").onclick = book;
@@ -41,7 +41,7 @@ export function home(
 		if (active) get("resumeRun").onclick = leave;
 	}
 	function store() {
-		lobby.innerHTML = `<section class="terminal setup"><header><button id="back">‹ Back</button><h2>Ability shop</h2><strong>◆ ${g.credits} FC</strong></header><div class="products">${powers.map((item, i) => `<div><img alt="" data-model="${10 + i},0,0,0"><h3>${item.name} × ${g.inventory[i]}</h3><p>${item.description}</p><button id="order${i}" ${item.price > g.credits ? "disabled" : ""}>Buy • ${item.price} FC</button></div>`).join("")}</div><p>Each placement lasts one match. Finish a map to earn 50–125 Factory Credits.</p></section>`;
+		lobby.innerHTML = `<section class="terminal setup"><header><button id="back">‹ Back</button><h2>Ability shop</h2><strong>◆ ${g.credits} FC</strong></header><div class="products">${powers.map((item, i) => `<div><img alt="" data-model="${15 + i},0,0,0"><h3>${item.name} × ${g.inventory[i]}</h3><p>${item.description}</p><button id="order${i}" ${item.price > g.credits ? "disabled" : ""}>Buy • ${item.price} FC</button></div>`).join("")}</div><p>Each placement lasts one match. Finish a map to earn 50–125 Factory Credits.</p></section>`;
 		get("back").onclick = front;
 		powers.forEach((_, i) => {
 			get(`order${i}`).onclick = () => {

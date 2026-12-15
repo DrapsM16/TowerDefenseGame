@@ -261,6 +261,58 @@ export const paths = [
 			"All linked attacks deal 60% more damage",
 		],
 	],
+	[
+		[
+			"Long boom",
+			"Optical clutch",
+			"Reach arm",
+			"Gantry",
+			"Lockdown",
+			"Freeze each catch for 2 seconds",
+		],
+		[
+			"Fast spool",
+			"Twin hook",
+			"Triplex",
+			"Cable bank",
+			"Dragnet",
+			"Grab four extra hulls at once",
+		],
+		[
+			"Weighted claw",
+			"Crimp",
+			"Vice",
+			"Crusher",
+			"Scrapyard",
+			"Mark catches for 5s of +50% allied damage",
+		],
+	],
+	[
+		[
+			"Wide baffle",
+			"Optical trigger",
+			"Deep wave",
+			"Resonator",
+			"Aftershock",
+			"Mark every hit for 3s of +50% allied damage",
+		],
+		[
+			"Rebound",
+			"Twin piston",
+			"Rapid ram",
+			"Oscillator",
+			"Seismic Ring",
+			"Hit every visible hull in range",
+		],
+		[
+			"Heavy die",
+			"Steel face",
+			"Impact block",
+			"Piledriver",
+			"Shatter Press",
+			"Deal 4× damage to slowed, frozen or marked targets instead of 2×",
+		],
+	],
 ];
 export const unlock = [100, 350, 1250, 4500, 15000];
 export function allowed(t: Tower, p: number) {
@@ -274,6 +326,16 @@ export function allowed(t: Tower, p: number) {
 }
 export function details(t: Tower, p: number) {
 	const n = t.tiers[p];
+	if (t.k >= 10 && n < 4)
+		return [
+			n === 1
+				? "Longer reach • detects clear + cloak"
+				: n >= 2
+					? "More range and damage"
+					: "Longer range",
+			"Faster cycles and one extra target",
+			"More damage • extra target every second tier",
+		][p];
 	if (t.k === 9 && n < 4)
 		return [
 			"Extend shared detection & plate penetration",
@@ -379,6 +441,11 @@ export function capability(t: Tower, hub = false) {
 						: "Corrodes armour"
 					: "Reduced armour damage ×0.7";
 	return [
+		k === 10
+			? "Pull once • bosses immune • slows on landing"
+			: k === 11
+				? `Burst • ${c === 5 ? 4 : 2}× vs slow, freeze or mark`
+				: "",
 		detect,
 		plate,
 		hub ? "Hub boosts armour damage" : "",

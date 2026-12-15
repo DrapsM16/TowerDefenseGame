@@ -6,13 +6,31 @@ export const slot =
 		? "1"
 		: localStorage.getItem("guest") || "1";
 export function encode(g: Game) {
-	return JSON.stringify({ version: 4, hash: g.hash(), data: g });
+	return JSON.stringify({ version: 5, hash: g.hash(), data: g });
 }
 function legacyHash(data: object) {
 	let h = 0;
 	for (const c of JSON.stringify(data))
 		h = Math.imul(h ^ c.charCodeAt(0), 16777619);
 	return h >>> 0;
+}
+function validCurls(value: unknown) {
+	const b = value as Game["bins"][number];
+	return (
+		(b.serial === undefined || Number.isSafeInteger(b.serial)) &&
+		(b.curls === undefined ||
+			(Array.isArray(b.curls) &&
+				b.curls.length <= 8 &&
+				b.curls.every(
+					(c) =>
+						c &&
+						Number.isFinite(c.x) &&
+						Number.isFinite(c.y) &&
+						Number.isSafeInteger(c.n) &&
+						c.n > 0,
+				) &&
+				b.curls.reduce((s, c) => s + c.n, 0) === b.count))
+	);
 }
 export function decode(text: string) {
 	const { version, data, hash } = JSON.parse(text),
@@ -42,7 +60,7 @@ export function decode(text: string) {
 		return g;
 	}
 	if (
-		![2, 3, 4].includes(version) ||
+		![2, 3, 4, 5].includes(version) ||
 		!data ||
 		Object.keys(data).some((k) => !Object.hasOwn(g, k))
 	)
@@ -60,7 +78,7 @@ export function decode(text: string) {
 	const int = (n: number, max: number) =>
 		Number.isInteger(n) && n >= 0 && n <= max;
 	if (
-		version === 4 &&
+		version >= 4 &&
 		(!int(data.hero, 2) ||
 			!int(data.credits, Number.MAX_SAFE_INTEGER) ||
 			!Array.isArray(data.inventory) ||
@@ -80,7 +98,7 @@ export function decode(text: string) {
 		throw Error("Invalid inventory");
 	if (
 		!shape(version < 4 ? { ...g, ...data, map: 0, bins: {} } : data, g) ||
-		(version === 4 &&
+		(version >= 4 &&
 			(!int(data.map, 3) ||
 				!data.bins ||
 				Array.isArray(data.bins) ||
@@ -88,6 +106,7 @@ export function decode(text: string) {
 					([id, v]) =>
 						!/^\d+$/.test(id) ||
 						!v ||
+						!validCurls(v) ||
 						!["count", "made", "age", "scrap"].every((key) =>
 							int((v as Record<string, number>)[key], Number.MAX_SAFE_INTEGER),
 						),
@@ -100,7 +119,8 @@ export function decode(text: string) {
 		data.towers.some(
 			(t: ReturnType<typeof tower>) =>
 				!shape(t, tower({ x: 0, y: 0 }, 0, 1)) ||
-				!(int(t.k, 9) || t.k === 12 + data.hero) ||
+				!(int(t.k, version >= 5 ? 11 : 9) || t.k === 12 + data.hero) ||
+				("landing" in t && !int(t.landing as number, 5000)) ||
 				!int(t.mode, 8) ||
 				!t.tiers.every((n) => int(n, 5)),
 		) ||
@@ -111,7 +131,13 @@ export function decode(text: string) {
 		!data.pending.every((n: number) => int(n, 4313) && n % 100 < 14) ||
 		![40, 60, 80, 100].includes(data.target) ||
 		data.plans.length !==
-			(version === 2 ? 4 : version === 3 ? 8 : names.length) ||
+			(version === 2
+				? 4
+				: version === 3
+					? 8
+					: version === 4
+						? 10
+						: names.length) ||
 		data.plans.some(
 			(row: number[]) =>
 				!Array.isArray(row) || row.length !== 3 || row.some((n) => !int(n, 5)),
@@ -152,6 +178,8 @@ export function decode(text: string) {
 		g.inventory = [2, 0];
 		g.map = 0;
 		g.bins = {};
+	}
+	if (version < 5) {
 		const extension = names.slice(g.plans.length);
 		for (const row of [g.work, g.investment, g.lifetime, g.lastXP, g.xp])
 			row.push(...extension.map(() => 0));

@@ -34,11 +34,15 @@ export function portraits() {
 				if (!key || img.dataset.loaded === key) continue;
 				let url = cache.get(key);
 				if (!url) {
-					const [k, ...tiers] = key.split(",").map(Number);
-					const span = tiers.some((n) => n >= 3) ? 4.85 : 3.65;
+					const [k, x, y, z, level = 1] = key.split(",").map(Number),
+						tiers = [x, y, z];
+					const span =
+						k >= 12 && k <= 14 ? 5.2 : tiers.some((n) => n >= 3) ? 4.85 : 3.65;
 					cam.orthoTop = cam.orthoRight = span;
 					cam.orthoLeft = cam.orthoBottom = -span;
-					show([{ ...tower({ x: 0, y: 0 }, k, 1), tiers }]);
+					show([
+						{ ...tower({ x: 0, y: 0 }, k, 1), tiers, xp: (level - 1) * 4 },
+					]);
 					if (!scene.isReady()) await scene.whenReadyAsync();
 					scene.render();
 					url = canvas.toDataURL();

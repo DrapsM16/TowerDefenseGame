@@ -59,7 +59,7 @@ try {
 	await p.waitForSelector(".poop");
 	await p.screenshot({ path: "artifacts/factory.png" });
 	const cash = await p.evaluate(() => state().cash);
-	await p.click(".poop");
+	await p.hover(".poop");
 	assert.equal(await p.evaluate(() => state().cash), cash + 40);
 	await click("powerTab");
 	await click("use0");

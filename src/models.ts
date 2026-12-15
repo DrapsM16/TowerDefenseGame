@@ -3,7 +3,7 @@ import "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { prefs } from "./audio";
 import { type art, colors, ink, white, metal, gold } from "./art";
-import { type Tower, range } from "./towers";
+import { type Tower, range, heroLevel } from "./towers";
 export function models(w: ReturnType<typeof art>) {
 	const { box, disk, group } = w;
 	// Keep a single geometry buffer for repeated machine parts.
@@ -30,8 +30,29 @@ export function models(w: ReturnType<typeof art>) {
 				p,
 			).rotation.y = -a;
 		}
-		if (t.k >= 12) {
-			const role = t.k - 12;
+		if (t.k >= 12 && t.k < 15) {
+			const role = t.k - 12,
+				lv = heroLevel(t),
+				trim = [gold, "79ffbf", "c2fcff"][role];
+			for (const s of [-1, 1]) {
+				if (lv >= 2) box(trim, 0.4, s * 1.86, 1.55, 2.2, 1, 0.45, head);
+				if (lv >= 4)
+					box(white, -1.17, s * 1.93, 2.1, 0.7, 1, 2.8, head).rotation.x =
+						s * 0.32;
+				if (lv >= 5)
+					disk(trim, 1.27, s * 1.83, 1.9, 0.46, 1.3, head, 6).rotation.z = 1.57;
+				if (lv >= 7) box(c, -1.4, s * 2.42, 1.15, 1.6, 1.36, 1.5, head);
+				if (lv >= 8)
+					box(trim, -1.5, s * 2.85, 2.67, 0.65, 0.58, 2.85, head).rotation.x =
+						s * 0.42;
+				if (lv >= 9) box(gold, 0.65, s * 1.64, 2.69, 1.7, 0.34, 1.04, head);
+			}
+			if (lv >= 3) disk(trim, 0, 0, 3.66, 0.69, 0.62, head, 6);
+			if (lv >= 6) box(trim, 1.34, 0, 3.11, 0.61, 3.56, 0.4, head);
+			if (lv >= 10)
+				for (let j = -1; j <= 1; j++)
+					box(gold, 0.2, j * 0.8, 4.05, 0.52, 0.55, j ? 1.45 : 2.36, head);
+
 			box(ink, 0, 0, 0.69, 2.45, 2.3, 1.84, head);
 			box(c, 0, 0, 2.25, 2.85, 3.16, 1.85, head);
 			box(ink, 1.32, 0, 2.26, 0.52, 2.89, 1.07, head);
@@ -63,6 +84,33 @@ export function models(w: ReturnType<typeof art>) {
 			disk(gold, 0, 0, 3.27, 0.81, 0.22, head, 6);
 			for (let i = 0; i < t.tiers[2]; i++)
 				box(white, 1.1, (i - 2) * 0.48, 3.23, 0.5, 0.3, 0.17, head);
+		} else if (t.k === 10) {
+			disk(ink, 0, 0, 0.76, 1.41, 1.8, head, 8);
+			disk(c, 0, 0, 1.73, 1.5, 0.42, head, 8);
+			box(metal, 1.15, 0, 1.2, 3, 0.75, 0.64, head);
+			for (const s of [-1, 1]) {
+				box(c, 2.34, s * 1.08, 1.2, 2, 0.58, 0.92, head).rotation.y = s * 0.55;
+				box(ink, 3.38, s * 1.13, 1.2, 1.2, 0.54, 0.74, head).rotation.y =
+					-s * 0.85;
+			}
+			disk(white, 0, 0, 2.1, 0.63, 0.32, head);
+		} else if (t.k === 11) {
+			for (const side of [-1, 1])
+				box(c, 0, side * 1.53, 1.19, 1.25, 0.68, 3.15, head);
+			box(ink, 0, 0, 2.73, 1.84, 4.05, 0.64, head);
+			disk(metal, 0, 0, 1.78, 0.63, 2, head);
+			for (let i = 0; i < 3; i++)
+				disk(
+					i === 1 ? white : c,
+					0,
+					0,
+					0.23 + i * 0.31,
+					1.43 - i * 0.09,
+					0.3,
+					head,
+					10,
+				);
+			disk(gold, 0, 0, 3.2, 0.78, 0.41, head);
 		} else if (t.k < 2) {
 			const barrel = (x: number, r: number, l: number, col: string) =>
 				(disk(col, x, 0, 0.62, r, l, head, 12).rotation.z = Math.PI / 2);
@@ -108,7 +156,7 @@ export function models(w: ReturnType<typeof art>) {
 				);
 			disk(white, 0, 0, 2.99, 0.96, 0.64, head);
 			disk("28eafc", 0, 0, 3.44, 0.6, 0.36, head);
-		} else if (t.k === 10) {
+		} else if (t.k === 15) {
 			box(ink, 0, 0, 0.43, 2.84, 2.64, 1.26, head);
 			box(gold, 1.45, 0, 0.6, 0.24, 1.51, 0.46, head);
 			for (let i = 0; i < 4; i++)
@@ -124,7 +172,7 @@ export function models(w: ReturnType<typeof art>) {
 				);
 			disk(ink, 0, 0, 2.61, 1.53, 0.15, head, 8);
 			disk("60448b", 0, 0, 2.7, 0.86, 0.12, head, 8);
-		} else if (t.k === 11) {
+		} else if (t.k === 16) {
 			disk(ink, 0, 0, 0.5, 1.89, 1.24, head, 8);
 			disk(c, 0, 0, 1.18, 1.77, 0.27, head);
 			for (let i = 0; i < 3; i++)
@@ -258,7 +306,7 @@ export function models(w: ReturnType<typeof art>) {
 				}
 		}
 		// Specialization hardware, shared by the map and the blueprint camera.
-		if (t.k < 10) {
+		if (t.k < 12) {
 			if (reach >= 2 && [0, 1, 2, 4, 6, 8].includes(t.k)) {
 				disk(ink, -1.65, 0, 3.82, 0.59, 1.38, head).rotation.z = 1.57;
 				disk(a, -0.89, 0, 3.82, 0.47, 0.2, head).rotation.z = 1.57;
@@ -398,7 +446,11 @@ export function models(w: ReturnType<typeof art>) {
 				part.rotation.copyFrom(m.rotation);
 				m.dispose();
 			}
-		return { p, head, key: [t.k, ...t.tiers].join() };
+		return {
+			p,
+			head,
+			key: [t.k, ...t.tiers, t.k >= 12 ? heroLevel(t) : 0].join(),
+		};
 	}
 	const units = new Map<number, ReturnType<typeof make>>();
 	const gx = box("f7ffac.6", 0, 0, 0.55, 0.065, 74, 0.05),
@@ -462,7 +514,10 @@ export function models(w: ReturnType<typeof art>) {
 			}
 		for (const t of ts) {
 			let u = units.get(t.id);
-			if (u && u.key !== [t.k, ...t.tiers].join()) {
+			if (
+				u &&
+				u.key !== [t.k, ...t.tiers, t.k >= 12 ? heroLevel(t) : 0].join()
+			) {
 				u.p.dispose();
 				u = undefined;
 			}

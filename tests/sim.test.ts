@@ -117,7 +117,10 @@ test("hybrid XP, permanent unlock, sandbox isolation", () => {
 	g.investment[1] = 3;
 	g.work[0] = 1;
 	g.reward();
-	assert.deepEqual(g.xp.map(Math.round), [110, 90, 0, 0, 0, 0, 0, 0, 0, 0]);
+	assert.deepEqual(
+		g.xp.map(Math.round),
+		[110, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+	);
 	assert.ok(g.research(0, 0));
 	assert.equal(decode(encode(g)).plans[0][0], 1);
 	g.sandbox = true;
@@ -180,10 +183,10 @@ test("authored waves, defeat, victory after last spawn", () => {
 });
 import { paths, allowed } from "../src/paths";
 import { activate } from "../src/combat";
-test("150 steps, 30 unique signatures and all six cross-path orders", () => {
-	assert.equal(paths.flat(1).length * 5, 150);
-	assert.equal(new Set(paths.flat(1).map((p) => p[4])).size, 30);
-	for (let k = 0; k < 10; k++)
+test("180 steps, 36 unique signatures and all six cross-path orders", () => {
+	assert.equal(paths.flat(1).length * 5, 180);
+	assert.equal(new Set(paths.flat(1).map((p) => p[4])).size, 36);
+	for (let k = 0; k < 12; k++)
 		for (let p = 0; p < 3; p++)
 			for (let b = 0; b < 3; b++)
 				if (p !== b) {
@@ -342,7 +345,7 @@ test("v2 save expands research without resetting the match", () => {
 	);
 	assert.equal(restored.wave, 34);
 	assert.equal(restored.plans[1][1], 3);
-	assert.equal(restored.plans.length, 10);
+	assert.equal(restored.plans.length, 12);
 });
 import { maps } from "../src/map";
 import { samples } from "../src/voices";
@@ -440,7 +443,7 @@ test("heroes deploy once, gain levels, activate and save", () => {
 });
 test("distinct upgrade audio samples across all machines", () => {
 	const ids = new Set<number>();
-	for (let i = 0; i < 15; i++)
+	for (let i = 0; i < 17; i++)
 		for (const tiers of [
 			[0, 0, 0],
 			[2, 0, 0],
@@ -451,7 +454,7 @@ test("distinct upgrade audio samples across all machines", () => {
 			assert.ok(clip.every(Number.isFinite));
 			ids.add(clip[133]);
 		}
-	assert.equal(ids.size, 60);
+	assert.equal(ids.size, 68);
 });
 test("production ramps with retention and investment, with finite bonuses", () => {
 	const g = new Game(),
@@ -491,7 +494,7 @@ test("v3 profile expands to new machines without losing a match", () => {
 		hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
 	const copy = decode(JSON.stringify({ version: 3, data, hash: hash >>> 0 }));
 	assert.equal(copy.wave, 34);
-	assert.equal(copy.xp.length, 10);
+	assert.equal(copy.xp.length, 12);
 	assert.deepEqual(copy.inventory, [2, 0]);
 });
 test("mature supply contracts and capped lab payments", () => {
@@ -514,4 +517,57 @@ test("mature supply contracts and capped lab payments", () => {
 		activate(g, r);
 	}
 	assert.equal(g.cash, cash + 4000);
+});
+test("grab once, save during flight, land on the selected belt and trigger a sonic combo", () => {
+	const g = new Game();
+	g.cash = 2000;
+	const claw = g.place({ x: 25, y: 23 }, 10)!;
+	Object.assign(claw, { landing: 20 });
+	const boat = g.spawn(9, 18),
+		boss = g.spawn(10, 19);
+	combat(g);
+	assert.equal(boat.tow, 15);
+	assert.equal(boss.tow, undefined);
+	const h = decode(encode(g));
+	h.enemies.pop();
+	for (let i = 0; i < 15; i++) combat(h);
+	const target = h.enemies[0];
+	assert.equal(target.d, 5);
+	assert.equal(target.x, 17);
+	h.towers[0].cool = 0;
+	h.place({ x: 19, y: 23 }, 11);
+	combat(h);
+	assert.equal(target.tow, 0);
+	assert.equal(target.hp, 6);
+});
+test("scatter stays close and collects exactly once across saves", () => {
+	const g = new Game(),
+		r = g.place({ x: 25, y: 23 }, 3)!;
+	for (let i = 0; i < 30; i++) g.drop(r, 1);
+	const h = decode(encode(g)),
+		cs = h.bins[r.id].curls!;
+	assert.equal(cs.length, 8);
+	for (const c of cs) assert.ok(Math.hypot(c.x - r.x, c.y - r.y) <= 6.501);
+	const first = cs[0],
+		n = h.collect(r.id, first);
+	assert.equal(h.collect(r.id, first), 0);
+	assert.equal(n + h.collect(r.id), 600);
+});
+test("version 4 profiles keep heroes and XP with two added slots", () => {
+	const g = new Game();
+	g.recruit({ x: 25, y: 23 });
+	g.xp[3] = 150;
+	for (const list of [
+		g.work,
+		g.investment,
+		g.lifetime,
+		g.lastXP,
+		g.xp,
+		g.plans,
+	])
+		list.length = 10;
+	const copy = decode(JSON.stringify({ version: 4, data: g, hash: g.hash() }));
+	assert.equal(copy.champion?.k, 12);
+	assert.equal(copy.xp[3], 150);
+	assert.equal(copy.plans.length, 12);
 });

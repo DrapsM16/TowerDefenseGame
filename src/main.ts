@@ -1,4 +1,7 @@
 import "./tooltip";
+import { pickups } from "./pickups";
+import { spec, range } from "./towers";
+import { maps } from "./map";
 import { heroes, heroLevel } from "./towers";
 import { machineSound } from "./audio";
 import { lobby, home } from "./menu";
@@ -24,6 +27,7 @@ import { names, cost, modes, tower, type Tower } from "./towers";
 import { dist, type Point } from "./map";
 import "./style.css";
 import "./menus.css";
+import "./arcade.css";
 const el = (id: string) => document.getElementById(id) as HTMLElement;
 const canvas = document.querySelector("canvas") as HTMLCanvasElement,
 	engine = new Engine(canvas, true);
@@ -72,7 +76,7 @@ el("hud").innerHTML =
 				`<section class="category"><h3>${c.name}</h3>${c.ids.map(shop).join("")}</section>`,
 		)
 		.join("") +
-	`</div><div id="powerRack" hidden><strong id="balance"></strong>${powers.map((v, i) => `<div><button id="use${i}" data-tip="${v.description}"><img alt="" data-model="${i + 10},0,0,0">${v.name}<small id="qty${i}"></small></button><button id="get${i}">Buy · ${v.price} FC</button></div>`).join("")}<small>One placement per item. Lasts this match.</small></div>` +
+	`</div><div id="powerRack" hidden><strong id="balance"></strong>${powers.map((v, i) => `<div><button id="use${i}" data-tip="${v.description}"><img alt="" data-model="${i + 15},0,0,0">${v.name}<small id="qty${i}"></small></button><button id="get${i}">Buy · ${v.price} FC</button></div>`).join("")}<small>One placement per item. Lasts this match.</small></div>` +
 	btn("auto", "Auto-start waves", "Auto") +
 	'<div class="row">' +
 	btn("pause", "Pause", "Ⅱ") +
@@ -85,6 +89,9 @@ chill.onclick = () => {
 	if (g.coolBend()) sound("scan");
 };
 const panel = el("panel");
+let heroPanel: Tower | undefined,
+	heroPreview = 0,
+	heroKey = "";
 const prefsDialog = document.createElement("dialog");
 prefsDialog.id = "prefsDialog";
 document.body.append(prefsDialog);
@@ -118,6 +125,7 @@ function menu() {
 			world = art(scene, false, map);
 			renderFoes = foes(world);
 			draw = models(world);
+			pilesUI = pickups(world, canvas);
 			el("abilities").hidden = false;
 			el("abilities").dataset.keys = "";
 			el("abilities").replaceChildren();
@@ -137,7 +145,13 @@ function book(p = 0) {
 }
 el("book").onclick = () => book();
 let resume = false;
+let targeting: Tower | undefined;
 function close() {
+	targeting = undefined;
+	heroPanel = undefined;
+	heroPreview = 0;
+	heroKey = "";
+	panel.classList.remove("heroPanel");
 	if (prefsDialog.open) {
 		prefsDialog.close();
 		el("hud").append(panel);
@@ -179,6 +193,28 @@ function select(t: Tower) {
 		'</select><div id="paths"></div>' +
 		btn("expand", "All tiers", "Blueprints • B") +
 		btn("sell", "Sell tower", `Sell • ${Math.floor(t.spent * 0.7)} g`);
+	if (t.k === 10) {
+		el("target").insertAdjacentHTML(
+			"afterend",
+			btn(
+				"landing",
+				"Choose an earlier belt tile in range. Each non-boss hull can be pulled once.",
+				t.landing === undefined ? "⌖  Set drop point" : "⌖  Move drop point",
+			) +
+				(t.landing !== undefined
+					? btn("resetDrop", "Default rewind", "Reset to automatic")
+					: ""),
+		);
+		el("landing").onclick = () => {
+			targeting = t;
+			panel.hidden = true;
+		};
+		if (t.landing !== undefined)
+			el("resetDrop").onclick = () => {
+				delete t.landing;
+				select(t);
+			};
+	}
 	el("target").hidden = t.k === 3 || t.k === 7 || t.k === 9;
 	el("expand").onclick = () => book();
 	el("paths").innerHTML = [0, 1, 2]
@@ -389,10 +425,77 @@ el("heroBtn").onclick = () => {
 		if (!g.special()) showHero(g.champion);
 	} else if (last !== 12 + g.hero) choice = 12 + g.hero;
 };
+
+const kit = [
+	"Starter frame",
+	"Shoulder guards",
+	"Ability core",
+	"Stabilizer fins",
+	"Twin emitters",
+	"Visor plate",
+	"Power pods",
+	"Wing array",
+	"Gold panels",
+	"Crown assembly",
+];
 function showHero(t: Tower) {
-	const h = heroes[g.hero];
+	heroPanel = t;
 	panel.hidden = false;
-	panel.innerHTML = `<h2>${h.name} • Level ${heroLevel(t)}</h2><strong>${h.role}</strong><small>Earn one level per four waves. Maximum level 10.</small><p>${h.skill} · Level 3<br>${h.effect} · 30s cooldown</p>${btn("cast", h.skill, h.skill)}${btn("x", "Close", "Close")}`;
+	panel.classList.add("heroPanel");
+	panel.classList.toggle("left", t.x > 60);
+	panel.style.setProperty("--paint", `#${colors[t.k]}`);
+	const h = heroes[t.k - 12],
+		level = heroLevel(t),
+		next = heroPreview || Math.min(10, level + 1);
+	const key = [
+		t.id,
+		t.xp,
+		next,
+		Math.ceil(t.cd / 30),
+		t.left > 0,
+		g.running,
+		g.paused,
+	].join();
+	if (key === heroKey) return;
+	heroKey = key;
+	const model = (n: number) =>
+		[t.k, Math.floor(n / 3), Math.floor(n / 4), Math.floor(n / 2), n].join();
+	const stats = (n: number) =>
+		spec({
+			...t,
+			xp: 4 * (n - 1),
+			tiers: [Math.floor(n / 3), Math.floor(n / 4), Math.floor(n / 2)],
+		});
+	const a = stats(level),
+		b = stats(next);
+	const tile = (n: number, title: string) =>
+		`<div><small>${title} · L${n}</small><img alt="${h.name} level ${n}" data-model="${model(n)}"><b>${kit[n - 1]}</b></div>`;
+	panel.innerHTML = `<div class="row"><h2 class="grow">${h.name} <strong>LV ${level}</strong></h2>${btn("x", "Close", "×")}</div><small>${h.role}</small>
+ <div class="heroPair">${tile(level, "EQUIPPED")}${tile(next, next === level + 1 ? "NEXT" : next === level ? "CURRENT" : "PREVIEW")}</div>
+ <div class="heroSpecs">${[
+		["Damage", a.damage.toFixed(1), b.damage.toFixed(1)],
+		["Targets", a.pierce, b.pierce],
+		["Range", a.range, b.range],
+		["Shots/s", (30 / a.period).toFixed(2), (30 / b.period).toFixed(2)],
+ ]
+		.map(
+			([label, x, y]) =>
+				`<div>${label}<br><b>${x}${x === y ? "" : ` → ${y}`}</b></div>`,
+		)
+		.join("")}</div>
+ <div class="levelStrip">${kit.map((name, i) => `<button data-tip="Level ${i + 1} · ${name}" aria-pressed="${next === i + 1}" class="${i < level ? "earned" : ""}"><img alt="" data-model="${model(i + 1)}">${i + 1}</button>`).join("")}</div>
+ <small>${level === 10 ? "Maximum level" : `${4 - (t.xp % 4)} waves until level ${level + 1}`} · Select a level to preview</small>
+ <div class="heroAbility"><strong>${h.skill} · LV 3</strong><br>${h.effect} · 30s cooldown</div>${btn("cast", h.skill, level < 3 ? "Unlocks at level 3" : t.cd ? `Charging · ${Math.ceil(t.cd / 30)}s` : h.skill)}`;
+	panel
+		.querySelectorAll<HTMLButtonElement>(".levelStrip button")
+		.forEach((node, i) => {
+			node.onclick = () => {
+				heroPreview = i + 1;
+				showHero(t);
+			};
+		});
+	(el("cast") as HTMLButtonElement).disabled =
+		level < 3 || !!t.cd || !!t.left || !g.running || g.paused;
 	el("cast").onclick = () => {
 		if (g.special()) close();
 	};
@@ -411,7 +514,7 @@ powers.forEach((_, i) => {
 	el(`use${i}`).onclick = () => {
 		const previous = choice;
 		close();
-		if (previous !== 10 + i) choice = 10 + i;
+		if (previous !== 15 + i) choice = 15 + i;
 	};
 	el(`get${i}`).onclick = () => {
 		if (g.purchase(i)) {
@@ -429,20 +532,47 @@ function pointer(e: MouseEvent) {
 	}
 	return a;
 }
+function nearest(t: Tower, p: Point) {
+	let best = 2.6,
+		index = -1;
+	maps[g.map].route.forEach((q, i) => {
+		const d = dist(q, p);
+		if (d < best && dist(q, t) <= range(t)) {
+			best = d;
+			index = i;
+		}
+	});
+	return index;
+}
+const marker = document.createElement("div");
+marker.id = "dropMarker";
+marker.textContent = "⌖";
+el("hud").prepend(marker);
 canvas.onpointermove = (e) => (mouse = pointer(e));
 canvas.onpointerleave = () => (mouse = undefined);
 canvas.onclick = (e) => {
 	if (inspect || g.status) return;
 	const p = pointer(e);
-	if (choice >= 12) {
+	if (targeting) {
+		const t = targeting,
+			i = nearest(t, p);
+		if (i >= 0) {
+			t.landing = i;
+			sound("done");
+			select(t);
+			void save(g);
+		}
+		return;
+	}
+	if (choice >= 12 && choice < 15) {
 		if (g.recruit(p)) {
 			close();
 			sound("place");
 		}
 		return;
 	}
-	if (choice >= 10) {
-		if (g.deploy(p, choice - 10)) {
+	if (choice >= 15) {
+		if (g.deploy(p, choice - 15)) {
 			close();
 			sound("place");
 			void save(g);
@@ -595,50 +725,10 @@ function sandbox() {
 	};
 	el("x").onclick = close;
 }
-const piles = new Map<number, HTMLButtonElement>();
-function pilesUI() {
-	const live = new Set<number>();
-	for (const t of g.towers) {
-		const count = g.bins[t.id]?.count;
-		if (!count || g.status || t.k !== 3) continue;
-		live.add(t.id);
-		let node = piles.get(t.id);
-		if (!node) {
-			node = document.createElement("button");
-			node.className = "poop";
-			node.dataset.tip = "Collect filament • 20 g each";
-			node.onclick = () => {
-				if (g.collect(t.id)) sound("done");
-			};
-			el("hud").prepend(node);
-			piles.set(t.id, node);
-		}
-		const pos = Vector3.Project(
-			new Vector3(t.x, 4, -t.y),
-			Matrix.Identity(),
-			world.cam.getTransformationMatrix(),
-			world.cam.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight),
-		);
-		node.style.left = `${pos.x}px`;
-		node.style.top = `${pos.y - 14}px`;
-		node.hidden =
-			pos.x < 0 ||
-			pos.x > canvas.clientWidth ||
-			pos.y < 0 ||
-			pos.y > canvas.clientHeight;
-		if (node.dataset.count !== String(count)) {
-			node.dataset.count = String(count);
-			node.innerHTML = `<svg viewBox="0 0 36 30" fill="none" stroke-linecap="round" stroke-width="5"><path stroke="#ff648a" d="M5 24Q-2 18 16 18T30 24H7"/><path stroke="#ffb62d" d="M10 17Q4 12 19 12T25 17"/><path stroke="#75f8f6" d="M14 10Q10 7 19 7L16 3"/></svg>${count * 20} g`;
-		}
-	}
-	for (const [id, b] of piles)
-		if (!live.has(id)) {
-			b.remove();
-			piles.delete(id);
-		}
-}
+let pilesUI = pickups(world, canvas);
 function hud() {
-	pilesUI();
+	pilesUI(g);
+	if (heroPanel) showHero(heroPanel);
 	const h = heroes[g.hero],
 		hero = g.champion;
 	const hb = el("heroBtn");
@@ -652,13 +742,13 @@ function hud() {
 	if (hb.dataset.stamp !== stamp) {
 		hb.dataset.stamp = stamp;
 		hb.dataset.tip = `${h.name} • ${h.role} • ${h.skill} at level 3 · ${h.effect}`;
-		hb.innerHTML = `<img alt="" data-model="${12 + g.hero},${hero?.tiers.join() ?? "0,0,0"}"><span>${h.name} ${hero ? `L${heroLevel(hero)}` : ""}<small>${!hero ? "300 g" : hero.left ? "Printing" : hero.cd ? `${Math.ceil(hero.cd / 30)}s` : heroLevel(hero) >= 3 ? h.skill : "Hero"}</small></span>`;
+		hb.innerHTML = `<img alt="" data-model="${12 + g.hero},${hero?.tiers.join() ?? "0,0,0"},${hero ? heroLevel(hero) : 1}"><span>${h.name} ${hero ? `L${heroLevel(hero)}` : ""}<small>${!hero ? "300 g" : hero.left ? "Printing" : hero.cd ? `${Math.ceil(hero.cd / 30)}s` : heroLevel(hero) >= 3 ? h.skill : "Hero"}</small></span>`;
 	}
 	label("balance", g.sandbox ? "Sandbox" : `◆ ${g.credits} FC`);
 	powers.forEach((item, i) => {
 		label(`qty${i}`, g.sandbox ? "Unlimited" : `× ${g.inventory[i]} owned`);
 		const use = el(`use${i}`) as HTMLButtonElement;
-		use.classList.toggle("on", choice === 10 + i);
+		use.classList.toggle("on", choice === 15 + i);
 		use.disabled = !g.sandbox && !g.inventory[i];
 		(el(`get${i}`) as HTMLButtonElement).disabled =
 			g.sandbox || g.credits < item.price;
@@ -719,30 +809,48 @@ function hud() {
 			banner.innerHTML = `${info}<div style="--hp:${hp}%"></div>`;
 		}
 	}
+	const spotIndex =
+		targeting && mouse ? nearest(targeting, mouse) : pick?.landing;
+	marker.hidden = spotIndex === undefined || spotIndex < 0 || !pick;
+	if (spotIndex !== undefined && !marker.hidden) {
+		const q = maps[g.map].route[spotIndex];
+		if (q) {
+			const pos = Vector3.Project(
+				new Vector3(q.x, 0.5, -q.y),
+				Matrix.Identity(),
+				world.cam.getTransformationMatrix(),
+				world.cam.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight),
+			);
+			marker.style.left = `${pos.x}px`;
+			marker.style.top = `${pos.y}px`;
+		}
+	}
 	label("speed", `${g.speed}×`);
 	el("auto").classList.toggle("on", g.auto);
 	label(
 		"note",
-		g.status
-			? ""
-			: warning
-				? warning
-				: choice >= 0
-					? (mouse && g.reason(mouse, choice)) ||
-						`${
-							choice >= 12
-								? heroes[g.hero].role
-								: choice >= 10
-									? powers[choice - 10].description
-									: roles[choice]
-						} • Esc cancels`
-					: g.paused
-						? g.running
-							? "Paused"
-							: `Next   ${g.preview()}   ${tutorials[g.wave + 1] ?? ""}`
-						: g.enemies.some((e) => e.warning)
-							? "⚠ Boss releasing reinforcements"
-							: "",
+		targeting
+			? "Click an earlier belt tile inside the ring • Esc cancels"
+			: g.status
+				? ""
+				: warning
+					? warning
+					: choice >= 0
+						? (mouse && g.reason(mouse, choice)) ||
+							`${
+								choice >= 12 && choice < 15
+									? heroes[g.hero].role
+									: choice >= 15
+										? powers[choice - 15].description
+										: roles[choice]
+							} • Esc cancels`
+						: g.paused
+							? g.running
+								? "Paused"
+								: `Next   ${g.preview()}   ${tutorials[g.wave + 1] ?? ""}`
+							: g.enemies.some((e) => e.warning)
+								? "⚠ Boss releasing reinforcements"
+								: "",
 	);
 	if (pick)
 		label(
@@ -824,7 +932,7 @@ engine.runRenderLoop(() => {
 				return { ...t, left: 1 - f, duration: 1 };
 			})
 			.concat(
-				g.fixtures.map((f) => tower({ x: f.x, y: f.y }, 10 + f.kind, f.id)),
+				g.fixtures.map((f) => tower({ x: f.x, y: f.y }, 15 + f.kind, f.id)),
 			),
 		choice >= 0 && mouse ? tower(mouse, choice, -1) : pick,
 		!mouse || !g.reason(mouse, choice),

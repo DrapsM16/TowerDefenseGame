@@ -65,7 +65,11 @@ function boat(w: ReturnType<typeof art>, e: Enemy, map = 0) {
 		p,
 		key: [e.k, ghost, e.full, e.heal].join(),
 		update(e: Enemy) {
-			p.position.set(e.x, 0, -e.y);
+			p.position.set(
+				e.x,
+				e.tow && !prefs.motion ? 6 * Math.sin((Math.PI * e.tow) / 15) : 0,
+				-e.y,
+			);
 			const a = at(e.d - 0.5, map),
 				z = at(e.d + 0.5, map);
 			b.rotation.y = Math.atan2(z.y - a.y, z.x - a.x);
@@ -170,7 +174,23 @@ export function foes(w: ReturnType<typeof art>) {
 					col,
 				);
 			const pos = start + (d - start) * flight;
-			if (f.k === 12) {
+			if (f.k === 10) {
+				mark(d / 2, 0, d, 0.2 + b * 0.04, "ffd133");
+				for (const side of [-1, 1])
+					mark(d - 0.5, side * 0.5, 1.6, 0.34, "fff8aa", side * 0.6);
+			} else if (f.k === 11) {
+				for (let n = 0; n < 8; n++) {
+					const angle = (n * Math.PI) / 4;
+					mark(
+						d + Math.cos(angle) * flight * 2,
+						Math.sin(angle) * flight * 2,
+						1,
+						0.33 + c * 0.06,
+						b >= 3 ? "ffcc89" : "ff699a",
+						angle + Math.PI / 2,
+					);
+				}
+			} else if (f.k === 12) {
 				mark(pos, 0, 2 + c * 0.25, 1.35, "ff571d");
 				mark(pos, 0, 1.7, 0.66, "fff88d", 0, 2.85);
 			} else if (f.k === 13) {

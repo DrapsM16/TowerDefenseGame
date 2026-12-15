@@ -24,11 +24,13 @@ export const ink = "203249",
 		"ffc434",
 		"ff563c",
 		"62f4a9",
-		"ee73cf",
-		"6ce9ff",
+		"ffd133",
+		"ff5089",
 		"ff7538",
 		"c881ff",
 		"40e4ff",
+		"ee73cf",
+		"6ce9ff",
 	];
 export function art(scene: Scene, miniature = false, map = 0) {
 	const layout = maps[map],
@@ -228,30 +230,116 @@ export function art(scene: Scene, miniature = false, map = 0) {
 		box(y === 3 ? gold : metal, 59, y, 1, 116, 1.3, 1.5);
 		for (let i = 0; i < 10; i++) box(ink, 6 + i * 12, y, 1, 1, 1.6, 1.9);
 	}
-	for (let i = 0; i < 3; i++) {
-		const x = 15 + 8 * i;
-		box(ink, x, 7, 2, 7, 6, 4);
-		box(metal, x, 6.5, 4, 6.6, 4, 1);
-		box("36f8e4", x, 8, 4.6, 3, 0.3, 0.2);
-		box(colors[i], x, 9, 1, 3, 3, 2);
-	}
-	for (let i = 0; i < 7; i++) {
-		const x = 86 + 4 * i;
-		for (const h of [0.3, 3.1]) disk(ink, x, 7, h, 2, 0.4);
-		disk(colors[i % 4], x, 7, 1.6, 1.7, 2.6);
-		disk(metal, x, 7, 3.4, 0.7, 0.4);
-	}
-	for (const [x, y] of [
-		[8, 63],
-		[15, 65],
-		[10, 57],
-		[76, 7],
-		[71, 6],
-	]) {
-		box("bd713c", x, y, 2, 5, 5, 4);
-		box("ecad64", x, y, 4, 5, 5, 0.2);
-		box("ffe0a5", x, y, 4.2, 1, 5, 0.25);
-		box(white, x + 1.4, y - 1, 4.2, 1.2, 1, 0.2);
+	if (map === 0) {
+		for (let i = 0; i < 3; i++) {
+			const x = 15 + 8 * i;
+			box(ink, x, 7, 2, 7, 6, 4);
+			box(metal, x, 6.5, 4, 6.6, 4, 1);
+			box("36f8e4", x, 8, 4.6, 3, 0.3, 0.2);
+			box(colors[i], x, 9, 1, 3, 3, 2);
+		}
+		for (let i = 0; i < 7; i++) {
+			const x = 86 + 4 * i;
+			for (const h of [0.3, 3.1]) disk(ink, x, 7, h, 2, 0.4);
+			disk(colors[i % 4], x, 7, 1.6, 1.7, 2.6);
+			disk(metal, x, 7, 3.4, 0.7, 0.4);
+		}
+		for (const [x, y] of [
+			[8, 63],
+			[15, 65],
+			[10, 57],
+			[76, 7],
+			[71, 6],
+		]) {
+			box("bd713c", x, y, 2, 5, 5, 4);
+			box("ecad64", x, y, 4, 5, 5, 0.2);
+			box("ffe0a5", x, y, 4.2, 1, 5, 0.25);
+			box(white, x + 1.4, y - 1, 4.2, 1.2, 1, 0.2);
+		}
+	} else if (map === 1) {
+		// Furnace row and refractory brickwork
+		for (const y of [5, 7.3, 9.6])
+			for (let i = 0; i < 17; i++)
+				box(
+					"8c493b",
+					5 + 6.7 * i + (y === 7.3 ? 3 : 0),
+					y,
+					0.4,
+					6.55,
+					2.14,
+					0.76,
+				);
+		for (const x of [13, 40, 67, 94]) {
+			box("502e36", x, 6, 2, 16, 7, 4);
+			box("bc5031", x, 6, 4, 14, 6, 1);
+			for (const i of [-1, 0, 1]) {
+				disk(ink, x + 4 * i, 6, 5, 1.9, 2);
+				disk("ff6126", x + 4 * i, 6, 6.1, 1.43, 0.3);
+				disk("ffcc4d", x + 4 * i, 6, 6.3, 0.88, 0.18);
+			}
+			box("ff9324", x, 9.7, 1.8, 11, 0.34, 1.4);
+		}
+		for (const x of [7, 15]) {
+			disk("52333c", x, 62, 2, 3.8, 4);
+			disk("ffa233", x, 62, 4.1, 3.1, 0.4);
+			disk("ffe572", x, 62, 4.4, 2, 0.2);
+		}
+		for (let y = 12; y < 70; y += 8)
+			box("a96148", 60, y, 0.012, 115, 0.15, 0.018);
+	} else if (map === 2) {
+		// Rail depot, sleepers, cargo cars and overhead crane
+		for (let i = 0; i < 37; i++)
+			box("27354b", 5 + i * 3, 7, 0.26, 1.45, 7, 0.54);
+		for (const y of [5, 9]) box("bfd1df", 60, y, 0.7, 114, 0.56, 0.55);
+		for (const [i, x] of [14, 33, 52, 87, 106].entries()) {
+			box(ink, x, 7, 1, 17, 6, 1.3);
+			const paint = ["e95536", "378dbc", "ecaa2a", "33b9ad", "cb5e48"][i];
+			box(paint, x, 7, 3, 15, 5, 3.5);
+			for (let n = -6; n <= 6; n += 2)
+				box(paint, x + n, 7, 4.9, 0.55, 5.4, 0.43);
+			box(white, x - 4, 7, 5.2, 3, 1.6, 0.16);
+		}
+		for (const x of [61, 78]) box(gold, x, 7, 3.1, 1.5, 7, 6.2);
+		box(gold, 69.5, 7, 6, 20, 2, 1.5);
+		box(ink, 70, 7, 6.8, 4.5, 4, 2);
+		for (const y of [58, 64, 70]) {
+			box(ink, 12, y, 1, 17, 4, 2);
+			for (const x of [6, 11, 16]) box("8da3c8", x, y, 2, 4.6, 3, 1);
+		}
+		for (let x = 8; x < 116; x += 18) box("627399", x, 38, 0.02, 0.2, 59, 0.03);
+	} else {
+		// Reactor stacks connected by illuminated power buses
+		for (const y of [6, 9, 70]) {
+			box("122c3e", 60, y, 0.4, 116, 1.5, 0.8);
+			box("4ae7c9", 60, y, 0.83, 116, 0.45, 0.13);
+		}
+		for (const [x, y] of [
+			[12, 7],
+			[45, 7],
+			[84, 7],
+			[106, 7],
+			[12, 63],
+		]) {
+			for (let i = 0; i < 6; i++)
+				disk(
+					i % 2 ? "39eacf" : "17293f",
+					x,
+					y,
+					1 + i * 0.94,
+					i % 2 ? 3.7 : 4.4,
+					1,
+					undefined,
+					8,
+				);
+			disk(ink, x, y, 6.6, 3.2, 0.9, undefined, 8);
+			disk("abffe2", x, y, 7.1, 1.76, 0.26, undefined, 6);
+		}
+		for (let i = 0; i < 9; i++) {
+			const x = 8 + i * 13;
+			box("35716e", x, 38, 0.022, 0.28, 60, 0.033);
+			for (const y of [13, 37, 57])
+				disk("4f9387", x, y, 0.046, 0.65, 0.044, undefined, 6);
+		}
 	}
 	for (const [x, y] of [
 		[8, 17],
@@ -281,27 +369,29 @@ export function art(scene: Scene, miniature = false, map = 0) {
 		}
 	for (let i = 0; i < 4; i++)
 		box(gold, 28 + i * 1.1, 71, 0.02, 0.52, 2, 0.03).rotation.y = 0.45;
-	for (const x of [40, 63]) {
-		box(metal, x, 5, 1.6, 7, 6, 3);
-		box(ink, x, 5, 3.25, 6.5, 5.6, 0.32);
-		for (let j = 0; j < 6; j++)
-			box("54738a", x, 3 + j * 0.8, 3.48, 6, 0.44, 0.2);
+	if (map === 0) {
+		for (const x of [40, 63]) {
+			box(metal, x, 5, 1.6, 7, 6, 3);
+			box(ink, x, 5, 3.25, 6.5, 5.6, 0.32);
+			for (let j = 0; j < 6; j++)
+				box("54738a", x, 3 + j * 0.8, 3.48, 6, 0.44, 0.2);
+		}
+		for (let i = 0; i < 7; i++) {
+			const x = 86 + 4 * i;
+			disk(colors[i % 4], x, 7, 3.29, 1.58, 0.22);
+			disk(ink, x, 7, 3.54, 0.58, 0.2);
+		}
+		for (const s of [-1, 1]) {
+			box(ink, 16 + s * 1.85, 58, 1, 1.2, 4.3, 1.9);
+			box(metal, 16 + s * 1.35, 61.35, 0.38, 0.52, 4.1, 0.72);
+		}
+		box(gold, 16, 57.8, 1.75, 4.1, 5, 2.8);
+		box(ink, 16, 58.4, 3.65, 3.85, 3.6, 1.8);
+		box("488296", 16, 59.5, 4.52, 3.5, 1.5, 0.48);
+		box(gold, 16, 57.9, 4.95, 3.94, 2.8, 0.46);
+		box(ink, 16, 60.4, 2.5, 5, 0.55, 4.8);
+		disk("ff6d22", 17.4, 57, 5.35, 0.41, 0.67);
 	}
-	for (let i = 0; i < 7; i++) {
-		const x = 86 + 4 * i;
-		disk(colors[i % 4], x, 7, 3.29, 1.58, 0.22);
-		disk(ink, x, 7, 3.54, 0.58, 0.2);
-	}
-	for (const s of [-1, 1]) {
-		box(ink, 16 + s * 1.85, 58, 1, 1.2, 4.3, 1.9);
-		box(metal, 16 + s * 1.35, 61.35, 0.38, 0.52, 4.1, 0.72);
-	}
-	box(gold, 16, 57.8, 1.75, 4.1, 5, 2.8);
-	box(ink, 16, 58.4, 3.65, 3.85, 3.6, 1.8);
-	box("488296", 16, 59.5, 4.52, 3.5, 1.5, 0.48);
-	box(gold, 16, 57.9, 4.95, 3.94, 2.8, 0.46);
-	box(ink, 16, 60.4, 2.5, 5, 0.55, 4.8);
-	disk("ff6d22", 17.4, 57, 5.35, 0.41, 0.67);
 	function angle(d: number) {
 		const a = at(d - 0.5),
 			b = at(d + 0.5);

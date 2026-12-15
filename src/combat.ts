@@ -45,7 +45,13 @@ export function enemy(code: number, id: number, w: number, d = 0, map = 0) {
 		scanPaid: false,
 	};
 }
-export type Enemy = ReturnType<typeof enemy>;
+export type Enemy = ReturnType<typeof enemy> & {
+	tow?: number;
+	fromX?: number;
+	fromY?: number;
+	hook?: number;
+	impact?: number;
+};
 export type Fx = {
 	a: Point;
 	b: Point;
@@ -59,13 +65,13 @@ export const ready = (t: Tower) => !t.left || t.path >= 0;
 export const hidden = (e: Enemy) =>
 	(e.clear || e.cloak > 0) && !e.scan && !e.identified;
 export const visible = (t: Tower, e: Enemy) =>
-	t.k === 5 || t.k === 13 || !hidden(e) || (t.k < 10 && t.tiers[0] >= 2);
+	t.k === 5 || t.k === 13 || !hidden(e) || (t.k < 12 && t.tiers[0] >= 2);
 function event(g: Game, e: Enemy, kind: string) {
 	if (g.events.length < 90)
 		g.events.push({ x: e.x, y: e.y, k: e.k, life: 11, kind });
 }
 function credit(g: Game, t: Tower, n: number) {
-	if (t.k < 10 && n > 0 && !g.sandbox) {
+	if (t.k < 12 && n > 0 && !g.sandbox) {
 		g.work[t.k] += n;
 		t.xp += n;
 	}
@@ -191,6 +197,7 @@ export function hit(g: Game, t: Tower, e: Enemy, power: number, extra = true) {
 					children[j] + (e.clear ? 100 : 0) + (e.heal ? 200 : 0),
 					Math.max(0, e.d - j * 3),
 				);
+				if (e.tow !== undefined) child.tow = 0;
 				child.scan = e.scan;
 				child.identified = e.identified;
 			}
@@ -256,7 +263,13 @@ function attack(g: Game, t: Tower) {
 	if (t.k === 3 || t.k === 9) return;
 	const hub = linked(g, t);
 	const targets = g.enemies.filter(
-		(e) => !e.dead && (hub || visible(t, e)) && dist(t, e) <= s.range,
+		(e) =>
+			!e.dead &&
+			!e.tow &&
+			(t.k !== 10 ||
+				(e.k < 10 && e.tow === undefined && e.d > (t.landing ?? 0) / 4 + 2)) &&
+			(hub || visible(t, e)) &&
+			dist(t, e) <= s.range,
 	);
 	if (!targets.length) {
 		t.chain = 0;
@@ -276,6 +289,9 @@ function attack(g: Game, t: Tower) {
 		][t.mode];
 	targets.sort((u, v) => score(v) - score(u) || v.d - u.d || u.id - v.id);
 	const first = targets[0];
+	if (t.k === 11 && b !== 5)
+		for (let j = targets.length - 1; j > 0; j--)
+			if (dist(targets[j], first) > 6 + a) targets.splice(j, 1);
 	t.aim = Math.atan2(first.y - t.y, first.x - t.x);
 	t.chain = t.focus === first.id || t.k === 0 ? t.chain + 1 : 1;
 	t.focus = first.id;
@@ -305,7 +321,8 @@ function attack(g: Game, t: Tower) {
 	for (const [lane, e] of targets
 		.slice(
 			0,
-			s.pierce +
+			(t.k === 11 && b === 5 ? targets.length : s.pierce) +
+				(t.k === 10 && b === 5 ? 4 : 0) +
 				(b === 5 && t.k === 1 ? 4 : 0) +
 				(b === 5 && t.k === 0 && t.chain > 2 ? 2 : 0),
 		)
@@ -322,6 +339,26 @@ function attack(g: Game, t: Tower) {
 		if (hub) {
 			credit(g, hub, 0.35);
 			if (hub.tiers[0] === 5) e.identified = true;
+		}
+		if (t.k === 10) {
+			e.hook = t.id;
+			e.impact = Math.max(0, power - 1);
+			e.fromX = e.x;
+			e.fromY = e.y;
+			e.tow = 15;
+			e.d =
+				t.landing !== undefined ? t.landing / 4 : Math.max(0, e.d - 12 - 2 * a);
+			e.slow = Math.max(e.slow, 75);
+			if (a === 5) e.freeze = Math.max(60, e.freeze);
+			if (c === 5) e.mark = 150;
+			credit(g, t, 3);
+			continue;
+		}
+		if (t.k === 11) {
+			const combo = e.slow || e.mark || e.freeze;
+			hit(g, t, e, power * (combo ? (c === 5 ? 4 : 2) : 1));
+			if (a === 5) e.mark = Math.max(e.mark, 90);
+			continue;
 		}
 		if (t.k === 13) e.scan = Math.max(e.scan, 90);
 		if (t.k === 14) e.slow = 70;
@@ -380,7 +417,7 @@ function attack(g: Game, t: Tower) {
 		}
 		const old = g.work[t.k];
 		hit(g, t, e, power);
-		if (helper && t.k < 10)
+		if (helper && t.k < 12)
 			credit(g, helper, (g.work[t.k] - old) * (1 - 1 / boost));
 	}
 }
@@ -389,6 +426,18 @@ export function combat(g: Game) {
 	g.events = g.events.filter((f) => --f.life > 0);
 	g.trails = g.trails.filter((f) => --f.life > 0);
 	for (const e of g.enemies) {
+		if (e.tow) {
+			const goal = at(e.d, g.map),
+				f = --e.tow / 15;
+			e.x = goal.x + ((e.fromX ?? goal.x) - goal.x) * f;
+			e.y = goal.y + ((e.fromY ?? goal.y) - goal.y) * f;
+			if (!e.tow) {
+				event(g, e, "metal");
+				const source = g.towers.find((t) => t.id === e.hook);
+				if (source && e.impact) hit(g, source, e, e.impact);
+			}
+			continue;
+		}
 		if (e.cloak) e.cloak--;
 		if (e.scan) e.scan--;
 		if (e.warning) e.warning--;

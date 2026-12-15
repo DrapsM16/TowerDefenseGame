@@ -40,3 +40,9 @@ Run SAVE_FARM=1 FARM_PATH=0 node --import tsx tests/balance.ts and repeat with 1
 | 205 | 44 | 59–69 | 62,185 g |
 
 Gross income excludes purchases and discounts. Late failure is possible even with money left because the script caps placements. These averages assume perfect collection and activation.
+
+## Arcade update
+
+Run npm test for 33 checks including claw travel, save recovery in flight, press combos, scatter, collection accounting and version 4 migration. The v5 save adds tower types 10 and 11. Heroes retain IDs 12–14 and ability fixtures still serialize as kinds 0 and 1.
+
+The standard tests/balance.ts strategy with the adjusted ranges cleared 42 of 48 simulations (12/12 each on Easy, Medium and Hard, 6/12 on Final). This strategy does not buy either new machine. Dedicated tests exercise their interaction. For browser coverage run tests/arcade.mjs with CHROME and URL set like the factory test. It uses the Core Foundry route, previews Tundra, sets a Grappler landing point, places a Press and a Recycler and collects individual curls.

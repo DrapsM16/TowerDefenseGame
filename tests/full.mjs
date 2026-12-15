@@ -37,7 +37,7 @@ try {
 	await p.waitForFunction(() => window.state);
 	console.log("launch");
 	await p.waitForFunction(
-		() => document.querySelectorAll(".shop img[data-loaded]").length === 10,
+		() => document.querySelectorAll(".shop img[data-loaded]").length === 12,
 	);
 	assert.equal(await p.locator(".category").count(), 4);
 	await p.waitForFunction(

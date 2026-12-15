@@ -63,7 +63,7 @@ export const maps = [
 	},
 	{
 		name: "Switchyard",
-		floor: ["7b89b2", "808eb6", "7f8db4"],
+		floor: ["7083a4", "7083a4", "7889ac"],
 		route: belt([
 			[12, 17],
 			[30, 17],
@@ -88,7 +88,7 @@ export const maps = [
 	},
 	{
 		name: "Core Foundry",
-		floor: ["789795", "809c99", "7e9997"],
+		floor: ["29575c", "305f62", "2a595e"],
 		route: belt([
 			[12, 17],
 			[28, 17],
