@@ -4,7 +4,8 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { prefs } from "./audio";
 import { type art, colors, ink, white, metal, gold } from "./art";
 import { type Tower, range, heroLevel } from "./towers";
-export function models(w: ReturnType<typeof art>) {
+import { footprint } from "./map";
+export function models(w: ReturnType<typeof art>, field = false) {
 	const { box, disk, group } = w;
 	// Keep a single geometry buffer for repeated machine parts.
 	const templates = new Map<string, Mesh>();
@@ -13,6 +14,7 @@ export function models(w: ReturnType<typeof art>) {
 			c = colors[t.k],
 			head = group(0, 0, 1.55);
 		head.parent = p;
+		if (field) p.scaling.x = p.scaling.z = footprint(t.k) / 2.45;
 		disk("173242.3", 0.35, 0.35, 0.03, 2.55, 0.05, p);
 		disk(ink, 0, 0, 0.28, 2.4, 0.48, p);
 		disk(metal, 0, 0, 0.58, 2.18, 0.24, p);
@@ -311,6 +313,31 @@ export function models(w: ReturnType<typeof art>) {
 				disk(ink, -1.65, 0, 3.82, 0.59, 1.38, head).rotation.z = 1.57;
 				disk(a, -0.89, 0, 3.82, 0.47, 0.2, head).rotation.z = 1.57;
 			}
+			if (t.k === 10 && power >= 4)
+				for (const s of [-1, 1]) {
+					box(
+						power === 5 ? gold : white,
+						2.55,
+						s * 1.39,
+						1.56,
+						2.35,
+						0.59,
+						0.78,
+						head,
+					).rotation.y = s * 0.38;
+					disk(ink, 2.31, s * 1.34, 2.04, 0.32, 0.22, head, 8);
+					if (power === 5)
+						box(
+							"f55833",
+							3.62,
+							s * 0.99,
+							1.5,
+							0.76,
+							0.38,
+							1.27,
+							head,
+						).rotation.y = -s * 0.57;
+				}
 			if (t.k === 0 && power >= 3)
 				for (let i = 0; i < 3; i++)
 					disk(
@@ -534,6 +561,7 @@ export function models(w: ReturnType<typeof art>) {
 			const t = preview;
 			radius.position.set(t.x, 0.42, -t.y);
 			radius.scaling.set(range(t), 1, range(t));
+			foot.scaling.x = foot.scaling.z = footprint(t.k) / 2.45;
 			foot.position.set(t.x, 0.5, -t.y);
 			foot.material = w.mat(ok ? "90ff74.55" : "ff2323.8");
 		}

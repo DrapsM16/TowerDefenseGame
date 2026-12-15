@@ -1,3 +1,4 @@
+import { maps, at } from "./map";
 import { names, tower } from "./towers";
 import { enemy } from "./combat";
 import { Game } from "./sim";
@@ -6,7 +7,7 @@ export const slot =
 		? "1"
 		: localStorage.getItem("guest") || "1";
 export function encode(g: Game) {
-	return JSON.stringify({ version: 5, hash: g.hash(), data: g });
+	return JSON.stringify({ version: 7, hash: g.hash(), data: g });
 }
 function legacyHash(data: object) {
 	let h = 0;
@@ -60,7 +61,7 @@ export function decode(text: string) {
 		return g;
 	}
 	if (
-		![2, 3, 4, 5].includes(version) ||
+		![2, 3, 4, 5, 6, 7].includes(version) ||
 		!data ||
 		Object.keys(data).some((k) => !Object.hasOwn(g, k))
 	)
@@ -97,9 +98,19 @@ export function decode(text: string) {
 	)
 		throw Error("Invalid inventory");
 	if (
-		!shape(version < 4 ? { ...g, ...data, map: 0, bins: {} } : data, g) ||
+		!shape(
+			version < 4
+				? { ...g, ...data, map: 0, bins: {} }
+				: version < 7
+					? { ...data, medals: g.medals }
+					: data,
+			g,
+		) ||
+		(version >= 7 &&
+			(data.medals.length !== maps.length ||
+				!data.medals.every((n: number) => int(n, 15)))) ||
 		(version >= 4 &&
-			(!int(data.map, 3) ||
+			(!int(data.map, version < 7 ? 3 : maps.length - 1) ||
 				!data.bins ||
 				Array.isArray(data.bins) ||
 				Object.entries(data.bins).some(
@@ -161,7 +172,7 @@ export function decode(text: string) {
 		throw Error("Invalid data");
 	Object.assign(g, data);
 	if (
-		(version < 4 ? legacyHash(data) : g.hash()) !== hash ||
+		(version < 7 ? legacyHash(data) : g.hash()) !== hash ||
 		g.sandbox ||
 		!Number.isInteger(g.wave) ||
 		g.wave < 0 ||
@@ -184,6 +195,20 @@ export function decode(text: string) {
 		for (const row of [g.work, g.investment, g.lifetime, g.lastXP, g.xp])
 			row.push(...extension.map(() => 0));
 		g.plans.push(...extension.map(() => [0, 0, 0]));
+	}
+	if (version < 7) {
+		g.medals = maps.map(() => 0);
+		if (g.cleared >= g.target) g.medals[g.map] = 1 << (g.target / 20 - 2);
+	}
+	if (version < 6 && g.map) {
+		const ratio =
+			(maps[g.map].route.length - 1) / [1328, 1464, 1413, 1456][g.map];
+		for (const e of g.enemies) {
+			e.d *= ratio;
+			if (!e.tow) Object.assign(e, at(e.d, g.map));
+		}
+		for (const t of g.towers)
+			if (t.landing !== undefined) t.landing = Math.round(t.landing * ratio);
 	}
 	return g;
 }

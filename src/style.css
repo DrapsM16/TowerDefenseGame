@@ -2,7 +2,7 @@
 	box-sizing: border-box;
 }
 body {
-	--rail: clamp(94px, 10vw, 165px);
+	--rail: clamp(154px, 16vw, 260px);
 	--edge: #08182e;
 	--slab: #1c3253;
 	overflow: hidden;
@@ -320,55 +320,6 @@ aside {
 	gap: 0.65vh;
 	padding: 0.55vw;
 	overflow: auto;
-}
-.category {
-	display: grid;
-	grid-template-rows: auto repeat(2, minmax(0, 1fr));
-	gap: 0.45vh;
-	flex: 1;
-	min-height: 96px;
-}
-.category h3 {
-	margin: 0;
-	text-align: center;
-	font: 900 clamp(9px, 0.78vw, 14px) system-ui;
-	letter-spacing: 0.11em;
-	text-transform: uppercase;
-	color: #a6c5e3;
-}
-.category .shop {
-	width: 100%;
-	grid-template-columns: 43% 57%;
-	grid-template-rows: 1fr auto;
-	align-items: center;
-	background: linear-gradient(
-		120deg,
-		color-mix(in srgb, var(--paint) 45%, #10233f),
-		#1b3452 72%
-	);
-	border-left: 3px solid var(--paint);
-	border-radius: 8px;
-	position: relative;
-	padding: 1px;
-	color: white;
-}
-.shop img {
-	grid-row: 1 / 3;
-	width: 118%;
-	max-height: 100%;
-	object-fit: contain;
-	filter: drop-shadow(1px 2px 1px #071223);
-}
-.category .shop span {
-	font-size: clamp(9px, 0.81vw, 15px);
-	overflow-wrap: anywhere;
-}
-.category .shop b {
-	padding: 2px 3px;
-	font-size: clamp(9px, 0.8vw, 15px);
-	color: #ffe38a;
-	background: #0c1e36;
-	margin: 0 0 3px;
 }
 #panel.machine {
 	width: min(355px, 42vw);

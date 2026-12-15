@@ -87,7 +87,7 @@ test("no repeated rewards or duplicate children for regrown shells", () => {
 });
 test("clear PETG scans expire unless permanently identified", () => {
 	const g = new Game(),
-		r = g.place({ x: 20, y: 24 }, 3)!,
+		r = g.place({ x: 25, y: 24 }, 3)!,
 		e = g.spawn(pack(0, "C"));
 	assert.ok(hidden(e));
 	r.tiers[1] = 1;
@@ -193,7 +193,7 @@ test("180 steps, 36 unique signatures and all six cross-path orders", () => {
 					const g = new Game();
 					g.cash = 30000;
 					g.sandbox = true;
-					const t = g.place(k === 8 ? { x: 73, y: 35 } : { x: 25, y: 23 }, k)!;
+					const t = g.place(k === 8 ? { x: 73, y: 35 } : { x: 25, y: 24 }, k)!;
 					for (const i of [p, b, p, b, p, p, p]) assert.ok(g.upgrade(t, i));
 					assert.ok(![0, 1, 2].some((i) => allowed(t, i)));
 					g.play();
@@ -230,7 +230,7 @@ test("100 rounds on a fresh profile, then optional freeplay", () => {
 	for (let i = 1; i <= 100; i++) {
 		if (i === 3) g.place({ x: 68, y: 23 }, 2);
 		if (i >= 4 && !g.towers.some((t) => t.k === 3))
-			g.place({ x: 53, y: 35 }, 3);
+			g.place({ x: 106, y: 23 }, 3);
 		for (const [idx, t] of g.towers.entries()) {
 			let side = idx >= 4 ? 2 : 0;
 			let alt = idx >= 4 ? 0 : 2;
@@ -266,9 +266,9 @@ test("boss warning spawns reinforcements and the Recycler grants one discount", 
 	const g = new Game();
 	g.sandbox = true;
 	g.cash = 30000;
-	const t = g.place({ x: 23, y: 23 }, 3)!;
+	const t = g.place({ x: 25, y: 24 }, 3)!;
 	for (let i = 0; i < 5; i++) g.upgrade(t, 2);
-	const b = g.place({ x: 30, y: 23 }, 0)!;
+	const b = g.place({ x: 34, y: 23 }, 0)!;
 	assert.equal(b.spent, 120);
 	assert.equal(g.price(b, 0), 60);
 	const e = g.spawn(10);
@@ -318,7 +318,7 @@ test("Chill Zone price, stacking, duration, speed and snapshots", () => {
 test("new towers save and apply control, scanning, corrosion and production", () => {
 	for (const k of [4, 5, 6, 7]) {
 		const g = new Game();
-		g.place({ x: 20, y: 24 }, k);
+		g.place({ x: 25, y: 24 }, k);
 		const e = g.spawn(k === 5 ? pack(3, "C") : 3);
 		combat(g);
 		assert.ok(
@@ -354,7 +354,7 @@ test("four routes, liquid and land footprints", () => {
 	for (const [m, layout] of maps.entries()) {
 		const g = new Game().nextMatch(m, 40);
 		g.cash = 10000;
-		for (const [x, y] of layout.pools) {
+		for (const { x, y } of layout.pools) {
 			assert.match(g.reason({ x, y }, 0), /Land tower/);
 			assert.equal(g.reason({ x, y }, 9), "");
 			assert.ok(g.place({ x, y }, 8), layout.name + " " + x);
@@ -384,8 +384,8 @@ test("hub grants detection and plate damage only in range", () => {
 test("Recycler drops wait for clicks, auto-collect only inside range, never twice", () => {
 	const g = new Game();
 	g.cash = 5000;
-	const near = g.place({ x: 44, y: 23 }, 3)!,
-		far = g.place({ x: 78, y: 23 }, 3)!;
+	const near = g.place({ x: 106, y: 23 }, 3)!,
+		far = g.place({ x: 15, y: 50 }, 3)!;
 	const initial = g.cash;
 	g.play();
 	g.pending = [];
@@ -393,7 +393,7 @@ test("Recycler drops wait for clicks, auto-collect only inside range, never twic
 	assert.equal(g.cash, initial + 78);
 	assert.equal(g.collect(near.id), 20);
 	assert.equal(g.collect(near.id), 0);
-	assert.ok(g.deploy({ x: 51, y: 23 }, 0));
+	assert.ok(g.deploy({ x: 96, y: 23 }, 0));
 	g.drop(near, 2);
 	assert.equal(g.cash, initial + 138);
 	assert.equal(g.bins[far.id].count, 1);
@@ -458,7 +458,7 @@ test("distinct upgrade audio samples across all machines", () => {
 });
 test("production ramps with retention and investment, with finite bonuses", () => {
 	const g = new Game(),
-		r = g.place({ x: 44, y: 23 }, 3)!;
+		r = g.place({ x: 106, y: 23 }, 3)!;
 	for (let i = 1; i <= 4; i++) {
 		g.play();
 		g.pending = [];
@@ -499,7 +499,7 @@ test("v3 profile expands to new machines without losing a match", () => {
 });
 test("mature supply contracts and capped lab payments", () => {
 	const g = new Game(),
-		r = g.place({ x: 44, y: 23 }, 3)!;
+		r = g.place({ x: 106, y: 23 }, 3)!;
 	r.left = 0;
 	r.chain = 25;
 	r.tiers = [2, 0, 5];
@@ -542,12 +542,12 @@ test("grab once, save during flight, land on the selected belt and trigger a son
 });
 test("scatter stays close and collects exactly once across saves", () => {
 	const g = new Game(),
-		r = g.place({ x: 25, y: 23 }, 3)!;
+		r = g.place({ x: 25, y: 24 }, 3)!;
 	for (let i = 0; i < 30; i++) g.drop(r, 1);
 	const h = decode(encode(g)),
 		cs = h.bins[r.id].curls!;
 	assert.equal(cs.length, 8);
-	for (const c of cs) assert.ok(Math.hypot(c.x - r.x, c.y - r.y) <= 6.501);
+	for (const c of cs) assert.ok(Math.hypot(c.x - r.x, c.y - r.y) <= 7.301);
 	const first = cs[0],
 		n = h.collect(r.id, first);
 	assert.equal(h.collect(r.id, first), 0);
@@ -570,4 +570,123 @@ test("version 4 profiles keep heroes and XP with two added slots", () => {
 	assert.equal(copy.champion?.k, 12);
 	assert.equal(copy.xp[3], 150);
 	assert.equal(copy.plans.length, 12);
+});
+import { bendRadius, dist, terrain, footprint, fits } from "../src/map";
+test("each belt meets minimum centreline radius with clearance for both guides", () => {
+	for (const { route: r, name } of maps) {
+		for (let i = 1; i < r.length - 1; i++) {
+			const a = r[i - 1],
+				b = r[i],
+				c = r[i + 1],
+				cross = Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y));
+			assert.ok(dist(a, b) > 0.18 && dist(a, b) < 0.3, name);
+			if (cross > 1e-9)
+				assert.ok(
+					(dist(a, b) * dist(b, c) * dist(a, c)) / (2 * cross) >=
+						bendRadius - 1e-6,
+					name,
+				);
+		}
+	}
+});
+test("arcade backups remap enemy progress and drop targets once", () => {
+	const g = new Game().nextMatch(3, 40);
+	const claw = g.place({ x: 36, y: 17 }, 10)!;
+	Object.assign(claw, { landing: 72 });
+	g.spawn(1, 182);
+	const migrated = decode(
+		JSON.stringify({ version: 5, data: g, hash: g.hash() }),
+	);
+	assert.equal(migrated.enemies[0].d, (maps[3].route.length - 1) / 8);
+	assert.equal(
+		migrated.towers[0].landing,
+		Math.round((72 * (maps[3].route.length - 1)) / 1456),
+	);
+	assert.equal(decode(encode(migrated)).hash(), migrated.hash());
+});
+test("molten basin edges follow the map and keep the conveyor clear", () => {
+	maps.forEach(({ pools, route }, index) => {
+		for (const { edges } of pools)
+			for (const { q, dx, dy } of edges) {
+				for (let j = 0; j <= 20; j++) {
+					const p = { x: q.x + (dx * j) / 20, y: q.y + (dy * j) / 20 };
+					assert.match(terrain(p, index, 8), /entire base/);
+					assert.match(terrain(p, index, 0), /entire base/);
+					assert.ok(route.every((a) => dist(p, a) > 2.55));
+				}
+			}
+	});
+});
+test("both economy machines have four times the area and symmetric clearance", () => {
+	for (const k of [3, 7]) {
+		const g = new Game();
+		g.cash = 5000;
+		assert.equal(footprint(k) ** 2, 4 * footprint(0) ** 2);
+		assert.ok(g.reason({ x: 44, y: 23 }, k));
+		assert.ok(g.place({ x: 106, y: 23 }, k));
+		assert.ok(g.reason({ x: 112, y: 23 }, 0));
+		assert.ok(g.reason({ x: 106, y: 31 }, k));
+		assert.equal(g.reason({ x: 106, y: 31 }, 0), "");
+		const h = new Game();
+		h.cash = 5000;
+		h.place({ x: 112, y: 23 }, 0);
+		assert.ok(h.reason({ x: 106, y: 23 }, k));
+	}
+});
+test("claw upgrades unlock XL and Industrial separately and never the two larger bosses", () => {
+	for (const tier of [3, 4, 5])
+		for (const kind of [10, 11, 12, 13]) {
+			const g = new Game(),
+				t = g.place({ x: 25, y: 23 }, 10)!;
+			t.tiers[2] = tier;
+			const boat = g.spawn(kind, 18);
+			combat(g);
+			assert.equal(!!boat.tow, kind <= tier + 6);
+			if (boat.tow) {
+				for (let i = 0; i < 15; i++) combat(g);
+				t.cool = 0;
+				combat(g);
+				assert.equal(boat.tow, 0);
+			}
+		}
+});
+test("medals are independent per map and wave setting, and survive freeplay, replays and saves", () => {
+	let g = new Game();
+	for (let m = 0; m < maps.length; m++)
+		for (const [i, target] of [40, 60, 80, 100].entries()) {
+			g = g.nextMatch(m, target);
+			g.wave = target - 1;
+			g.play();
+			g.pending = [];
+			g.step();
+			g.continue();
+			g = decode(encode(g));
+			assert.equal(g.medals[m], (1 << (i + 1)) - 1);
+			if (m + 1 < maps.length) assert.equal(g.medals[m + 1], 0);
+		}
+	assert.ok(g.medals.every((bits) => bits === 15));
+	const sandbox = new Game();
+	sandbox.sandbox = true;
+	sandbox.wave = 39;
+	sandbox.play();
+	sandbox.pending = [];
+	sandbox.step();
+	assert.ok(sandbox.medals.every((bits) => bits === 0));
+});
+test("advanced and expert progressively reduce usable sites and belt length", () => {
+	const sites = maps.map((_, m) => {
+		let count = 0;
+		for (let x = 5; x <= 115; x++)
+			for (let y = 12; y <= 68; y++) {
+				const p = { x, y };
+				if (!terrain(p, m, 9) && fits(p, [], m)) count++;
+			}
+		return count;
+	});
+	assert.ok(sites[4] < Math.min(...sites.slice(0, 4)) && sites[5] < sites[4]);
+	assert.ok(
+		maps[4].route.length <
+			Math.min(...maps.slice(0, 4).map((m) => m.route.length)) &&
+			maps[5].route.length < maps[4].route.length,
+	);
 });

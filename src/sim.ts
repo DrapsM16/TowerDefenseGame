@@ -1,6 +1,6 @@
 import { names, heroLevel, yieldCount } from "./towers";
 import { allowed, unlock } from "./paths";
-import { dist } from "./map";
+import { dist, maps } from "./map";
 import { range } from "./towers";
 import { groups } from "./line";
 import type { Event } from "./combat";
@@ -67,6 +67,7 @@ export class Game {
 		return true;
 	}
 	credits = 0;
+	medals = maps.map(() => 0);
 	inventory = [2, 0];
 	fixtures: (Point & { id: number; kind: number })[] = [];
 	get prize() {
@@ -104,6 +105,7 @@ export class Game {
 		fresh.plans = this.plans.map((row) => row.slice());
 		fresh.playerXP = this.playerXP;
 		fresh.credits = this.credits;
+		fresh.medals = [...this.medals];
 		fresh.inventory = [...this.inventory];
 		return fresh;
 	}
@@ -148,7 +150,7 @@ export class Game {
 			if (curls.length < 8) {
 				for (let i = 0; i < 28; i++) {
 					const a = angle + i * 2.39996,
-						r = 4.4 + 2.1 * Math.abs(Math.sin(seed * 42 + t.id + i));
+						r = 5.6 + 1.7 * Math.abs(Math.sin(seed * 42 + t.id + i));
 					const q = { x: t.x + r * Math.cos(a), y: t.y + r * Math.sin(a) };
 					if (q.x < 4 || q.x > 116 || q.y < 10 || q.y > 70) continue;
 					let clearance = 7;
@@ -418,6 +420,7 @@ export class Game {
 		if (!this.freeplay && this.wave === this.target) {
 			this.status = "Shipment secured";
 			this.credits += this.prize;
+			if (!this.sandbox) this.medals[this.map] |= 1 << (this.target / 20 - 2);
 		} else if (this.auto) this.play();
 	}
 	xp = names.map(() => 0);
@@ -467,8 +470,10 @@ export class Game {
 	reason(p: Point, k: number) {
 		const error = terrain(p, this.map, k);
 		if (error) return error;
-		if (!fits(p, [...this.towers, ...this.fixtures], this.map))
-			return "Clear the belt, machines and edges";
+		if (!fits(p, [...this.towers, ...this.fixtures], this.map, k))
+			return k === 3 || k === 7
+				? "Large base · needs 4× the floor area"
+				: "Clear the belt, machines and edges";
 		if (k >= 12 && k < 15)
 			return this.champion
 				? "Hero already deployed"

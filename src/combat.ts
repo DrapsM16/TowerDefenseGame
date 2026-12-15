@@ -267,7 +267,9 @@ function attack(g: Game, t: Tower) {
 			!e.dead &&
 			!e.tow &&
 			(t.k !== 10 ||
-				(e.k < 10 && e.tow === undefined && e.d > (t.landing ?? 0) / 4 + 2)) &&
+				(e.k <= (c >= 4 ? c + 6 : 9) &&
+					e.tow === undefined &&
+					e.d > (t.landing ?? 0) / 4 + 2)) &&
 			(hub || visible(t, e)) &&
 			dist(t, e) <= s.range,
 	);

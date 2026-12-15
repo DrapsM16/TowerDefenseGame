@@ -1,14 +1,16 @@
+import { workshop } from "./workshop";
 import "./tooltip";
 import { pickups } from "./pickups";
 import { spec, range } from "./towers";
-import { maps } from "./map";
+import { maps, waveNames, footprint } from "./map";
 import { heroes, heroLevel } from "./towers";
 import { machineSound } from "./audio";
 import { lobby, home } from "./menu";
 import { linked } from "./combat";
 import { capability } from "./paths";
 import { portraits } from "./portraits";
-import { categories, roles } from "./towers";
+import { rack } from "./rack";
+import { roles } from "./towers";
 import { Vector3, Matrix } from "@babylonjs/core/Maths/math.vector";
 import { reading, description, research } from "./research";
 import { tutorials } from "./line";
@@ -23,11 +25,13 @@ import { Scene } from "@babylonjs/core/scene";
 import { art, colors } from "./art";
 import { Clock, powers } from "./sim";
 import { models } from "./models";
-import { names, cost, modes, tower, type Tower } from "./towers";
+import { names, modes, tower, type Tower } from "./towers";
 import { dist, type Point } from "./map";
 import "./style.css";
 import "./menus.css";
+import "./workshop.css";
 import "./arcade.css";
+import "./rack.css";
 const el = (id: string) => document.getElementById(id) as HTMLElement;
 const canvas = document.querySelector("canvas") as HTMLCanvasElement,
 	engine = new Engine(canvas, true);
@@ -36,7 +40,7 @@ let g = await load(),
 	world = art(scene, false, g.map),
 	renderFoes = foes(world),
 	clock = new Clock(),
-	draw = models(world),
+	draw = models(world, true),
 	choice = -1,
 	pick: Tower | undefined,
 	mouse: Point | undefined,
@@ -60,9 +64,6 @@ const btn = (id: string, title: string, txt: string) =>
 	'">' +
 	txt +
 	"</button>";
-function shop(k: number) {
-	return `<button class="shop" id="buy${k}" style="--paint:#${colors[k]}" data-tip="${names[k]} • ${roles[k]}"><img alt="" data-model="${k},0,0,0"><span>${k === 8 ? "≈ " : k === 9 ? "◈ " : ""}${names[k]}</span><b>${cost[k]} g</b></button>`;
-}
 el("hud").innerHTML =
 	'<header><div class="pill"><span style="color:#ff546e">♥</span> <b id="hp"></b></div><div class="pill">🧵 <b id="grams"></b> g</div><div class="grow"></div><div class="pill" id="wave"></div>' +
 	btn("home", "Home", "⌂") +
@@ -70,23 +71,38 @@ el("hud").innerHTML =
 	btn("eye", "Inspect • I", "◉") +
 	btn("settings", "Settings", "⚙") +
 	'</header><div id="boss" hidden></div><button id="chill" data-tip="Slow traffic by 55% for 15 seconds of running waves. Each rental costs 75 g more."></button><aside><div id="swap"><button id="towerTab">Towers</button><button id="powerTab">Abilities</button></div><button id="heroBtn"></button><div id="towerRack">' +
-	categories
-		.map(
-			(c) =>
-				`<section class="category"><h3>${c.name}</h3>${c.ids.map(shop).join("")}</section>`,
-		)
-		.join("") +
+	rack() +
 	`</div><div id="powerRack" hidden><strong id="balance"></strong>${powers.map((v, i) => `<div><button id="use${i}" data-tip="${v.description}"><img alt="" data-model="${i + 15},0,0,0">${v.name}<small id="qty${i}"></small></button><button id="get${i}">Buy · ${v.price} FC</button></div>`).join("")}<small>One placement per item. Lasts this match.</small></div>` +
 	btn("auto", "Auto-start waves", "Auto") +
 	'<div class="row">' +
 	btn("pause", "Pause", "Ⅱ") +
 	btn("play", "Start or resume", "▶") +
 	btn("speed", "Fast forward", "1×") +
-	'</div></aside><article id="panel" hidden></article><footer><div id="abilities"></div><span id="note"></span></footer>';
+	'</div></aside><article id="panel" hidden></article><footer><span id="note"></span><div id="tray" hidden><button id="fold" aria-expanded="true" aria-controls="abilities" aria-label="Toggle tower abilities"></button><div id="abilities"></div></div></footer>';
 portraits();
 const chill = el("chill") as HTMLButtonElement;
+const rental = document.createElement("dialog");
+rental.id = "rental";
+rental.setAttribute("aria-labelledby", "rentTitle");
+document.body.append(rental);
 chill.onclick = () => {
-	if (g.coolBend()) sound("scan");
+	if (g.status || g.chill || rental.open) return;
+	close();
+	const paused = g.paused;
+	g.paused = true;
+	rental.innerHTML = `<strong>❄ CHILL ZONE</strong><h2 id="rentTitle">Spend ${g.rent} g to activate Chill Zone?</h2><p>Benchys inside the highlighted ring move <b>55% slower</b> for <b>15 seconds</b> of wave time.</p><small>Available · ${g.cash} g &nbsp; / &nbsp; Next use · ${g.rent + 75} g</small><div class="row"><button id="cancelRent" autofocus>Cancel</button><button id="confirmRent" ${g.cash < g.rent ? "disabled" : ""}>${g.cash < g.rent ? `Need ${g.rent - g.cash} g more` : `Activate · ${g.rent} g`}</button></div>`;
+	rental.onclose = () => {
+		if (!g.status) g.paused = paused;
+	};
+	el("cancelRent").onclick = () => rental.close();
+	el("confirmRent").onclick = () => {
+		if (rental.open && g.coolBend()) {
+			sound("scan");
+			rental.close();
+			void save(g);
+		}
+	};
+	rental.showModal();
 };
 const panel = el("panel");
 let heroPanel: Tower | undefined,
@@ -99,7 +115,11 @@ prefsDialog.oncancel = (event) => {
 	event.preventDefault();
 	close();
 };
+let showroom: ReturnType<typeof workshop> | undefined;
 function enter() {
+	showroom?.dispose();
+	showroom = undefined;
+	document.body.classList.remove("atHome");
 	lobby.hidden = true;
 	el("hud").hidden = false;
 	resize();
@@ -111,6 +131,9 @@ function menu() {
 		return;
 	}
 	el("hud").hidden = true;
+	document.body.classList.add("atHome");
+	engine.resize();
+	showroom ??= workshop(engine);
 	home(
 		g,
 		(map, goal, hero) => {
@@ -124,9 +147,9 @@ function menu() {
 			scene = new Scene(engine);
 			world = art(scene, false, map);
 			renderFoes = foes(world);
-			draw = models(world);
+			draw = models(world, true);
 			pilesUI = pickups(world, canvas);
-			el("abilities").hidden = false;
+
 			el("abilities").dataset.keys = "";
 			el("abilities").replaceChildren();
 			rail(false);
@@ -198,7 +221,7 @@ function select(t: Tower) {
 			"afterend",
 			btn(
 				"landing",
-				"Choose an earlier belt tile in range. Each non-boss hull can be pulled once.",
+				"Choose an earlier belt tile in range. One pull per hull. Claw tiers 4 and 5 unlock XL and Industrial.",
 				t.landing === undefined ? "⌖  Set drop point" : "⌖  Move drop point",
 			) +
 				(t.landing !== undefined
@@ -422,7 +445,7 @@ el("heroBtn").onclick = () => {
 	const last = choice;
 	close();
 	if (g.champion) {
-		if (!g.special()) showHero(g.champion);
+		showHero(g.champion);
 	} else if (last !== 12 + g.hero) choice = 12 + g.hero;
 };
 
@@ -588,7 +611,7 @@ canvas.onclick = (e) => {
 		}
 		return;
 	}
-	const t = g.towers.find((t) => dist(t, p) < 2.7);
+	const t = g.towers.find((t) => dist(t, p) < footprint(t.k) + 0.25);
 	if (t && t.k >= 12) {
 		close();
 		showHero(t);
@@ -605,7 +628,11 @@ canvas.onclick = (e) => {
 	}
 };
 window.onkeydown = (e) => {
-	if (reading() || prefsDialog.open || !lobby.hidden) return;
+	if (rental.open || reading() || prefsDialog.open) return;
+	if (!lobby.hidden) {
+		if (e.key === "Escape") document.getElementById("back")?.click();
+		return;
+	}
 	if (!inspect && !g.status && !e.repeat) {
 		if (e.key.toLowerCase() === "b") book();
 		if (pick && ["1", "2", "3"].includes(e.key))
@@ -666,22 +693,69 @@ function upgrades(t: Tower) {
 		b.disabled = !!msg && !msg.includes("research");
 	}
 }
+const fold = el("fold"),
+	bar = el("abilities");
+let folded = localStorage.getItem("trayFolded") === "1";
+fold.onclick = () => {
+	folded = !folded;
+	localStorage.setItem("trayFolded", folded ? "1" : "0");
+};
 function abilities() {
-	const a = g.towers.filter(
-		(t) => (t.k === 2 && t.tiers[0] === 5) || (t.k === 3 && t.tiers[1] === 5),
+	const unlocked = g.towers.filter(
+		(t) =>
+			(t.k === 2 && t.tiers[0] === 5) ||
+			(t.k === 3 && t.tiers[1] === 5) ||
+			(t.k >= 12 && heroLevel(t) >= 3),
 	);
-	const root = el("abilities");
-	if (root.dataset.keys !== a.map((t) => t.id).join()) {
-		root.dataset.keys = a.map((t) => t.id).join();
-		root.innerHTML = a.map((t) => btn(`act${t.id}`, "Activate", "")).join("");
-		for (const t of a) el(`act${t.id}`).onclick = () => activate(g, t);
+	el("tray").hidden = !unlocked.length || !!g.status || inspect;
+	if (!unlocked.length || g.status || inspect) return;
+	bar.hidden = folded;
+	fold.setAttribute("aria-expanded", String(!folded));
+	label(
+		"fold",
+		folded
+			? `⚡ ${unlocked.filter((t) => !t.cd).length}/${unlocked.length}  ›`
+			: "‹  ⚡",
+	);
+	const key = unlocked
+		.map((t) => [t.k, t.id, ...t.tiers, t.k >= 12 ? heroLevel(t) : 0].join())
+		.join("/");
+	if (bar.dataset.keys !== key) {
+		bar.dataset.keys = key;
+		bar.innerHTML = unlocked
+			.map((t) => {
+				const [name, effect] =
+					t.k >= 12
+						? [heroes[g.hero].skill, heroes[g.hero].effect]
+						: t.k === 2
+							? ["Absolute Zero", "Freeze the line for 3.7s or 0.7s for bosses"]
+							: [
+									"Material Lab",
+									"Double nearby damage for 8s • 2,000 g on first two uses per wave",
+								];
+				return `<button style="--tone:#${colors[t.k]}" data-tip="${name} • ${effect}" id="act${t.id}"><img data-model="${[t.k, ...t.tiers, t.k >= 12 ? heroLevel(t) : 1].join()}" alt=""><span>${name}<small id="cd${t.id}"></small></span></button>`;
+			})
+			.join("");
+		for (const t of unlocked)
+			el(`act${t.id}`).onclick = () => {
+				if (t.k >= 12) g.special();
+				else activate(g, t);
+			};
 	}
-	for (const t of a)
+	for (const t of unlocked) {
+		const b = el(`act${t.id}`) as HTMLButtonElement;
+		b.disabled = !!t.cd || !g.running || g.paused;
 		label(
-			`act${t.id}`,
-			(t.k === 2 ? "❄ Freeze" : "⚡ Boost") +
-				(t.cd ? ` ${Math.ceil(t.cd / 30)}s` : ""),
+			`cd${t.id}`,
+			t.cd
+				? `${Math.ceil(t.cd / 30)}s`
+				: g.running
+					? g.paused
+						? "Paused"
+						: "Ready"
+					: "Next wave",
 		);
+	}
 }
 function sandbox() {
 	close();
@@ -765,7 +839,7 @@ function hud() {
 			g.towers.reduce((n, t) => n + t.kills, 0) +
 			" recycled" +
 			(g.status === "Shipment secured"
-				? `<strong>+${g.prize} Factory Credits</strong>` +
+				? `<strong>${g.sandbox ? "Sandbox" : `★ ${maps[g.map].name} · ${waveNames[g.target / 20 - 2]} medal<br>+${g.prize} Factory Credits`}</strong>` +
 					btn("endHome", "Home", "Home") +
 					btn("continue", "Continue freeplay", "Continue freeplay")
 				: "") +
@@ -783,7 +857,6 @@ function hud() {
 			el("continue").onclick = () => {
 				g.continue();
 				close();
-				el("abilities").hidden = false;
 			};
 	}
 	label("hp", g.sandbox ? "LAB" : g.lives);
@@ -862,7 +935,7 @@ function hud() {
 					: `Sell • ${Math.floor(pick.spent * 0.7)} g`,
 		);
 	if (pick) upgrades(pick);
-	if (!inspect && g.status) el("abilities").hidden = true;
+
 	abilities();
 }
 function quality() {
@@ -893,12 +966,18 @@ if (!sessionStorage.getItem("retry")) menu();
 else enter();
 sessionStorage.removeItem("retry");
 engine.runRenderLoop(() => {
-	if (!lobby.hidden) return;
+	if (!lobby.hidden) {
+		if (!prefsDialog.open && !reading()) showroom?.frame();
+		return;
+	}
 
 	g.onMachine = machineSound;
 	clock.advance(g, Math.min(engine.getDeltaTime(), 250));
 	audio();
-	world.move(prefs.motion ? 0 : g.tick / 30, g.chill > 0);
+	world.move(
+		prefs.motion ? 0 : g.tick / 30,
+		g.chill > 0 || rental.open || chill.matches(":hover"),
+	);
 	const spot = Vector3.Project(
 		new Vector3(13, 0, -35),
 		Matrix.Identity(),
@@ -913,11 +992,11 @@ engine.runRenderLoop(() => {
 		spot.x > canvas.clientWidth - 45 ||
 		spot.y < 85 ||
 		spot.y > canvas.clientHeight - 50;
-	chill.disabled = !!g.chill || g.cash < g.rent;
+	chill.disabled = !!g.chill;
 	chill.classList.toggle("active", !!g.chill);
 	label(
 		"chill",
-		g.chill ? `❄ CHILL · ${Math.ceil(g.chill / 30)}s` : `❄ CHILL • ${g.rent} g`,
+		g.chill ? `❄ CHILL · ${Math.ceil(g.chill / 30)}s` : `❄ CHILL · ${g.rent} g`,
 	);
 	draw(
 		g.towers

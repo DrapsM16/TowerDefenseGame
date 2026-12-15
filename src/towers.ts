@@ -105,14 +105,14 @@ export const roles = [
 	"Rapid multi-hit rivets",
 	"Heat builds against plating",
 	"Chills and cracks plates",
-	"Hover or tap filament curls to collect 20 g per poop",
+	"4× footprint • Hover or tap filament curls to collect 20 g per poop",
 	"Slows groups with sticky resin",
 	"Reveals clear hulls and marks targets for +50% damage",
 	"Weakens armour for nearby attacks",
-	"Generates filament and pays a round bonus",
+	"4× footprint • Generates filament and pays a round bonus",
 	"Liquid only • molten jets heat armoured hulls",
 	"Land or liquid • nearby towers detect clear hulls and penetrate plates",
-	"Pull non-boss boats back once. Choose a landing spot on the belt.",
+	"Choose a drop point • Claw T4 grabs XL, T5 adds Industrial",
 	"Double damage to slowed, frozen or marked hulls within a burst.",
 ];
 export const heroes = [

@@ -282,9 +282,9 @@ export const paths = [
 			"Weighted claw",
 			"Crimp",
 			"Vice",
-			"Crusher",
-			"Scrapyard",
-			"Mark catches for 5s of +50% allied damage",
+			"XL Claw",
+			"Industrial Winch",
+			"Grabs XL and Industrial Benchys • +50% allied damage for 5s",
 		],
 	],
 	[
@@ -326,6 +326,8 @@ export function allowed(t: Tower, p: number) {
 }
 export function details(t: Tower, p: number) {
 	const n = t.tiers[p];
+	if (t.k === 10 && p === 2 && n === 3)
+		return "Grabs Benchy XL • heavier hulls still immune";
 	if (t.k >= 10 && n < 4)
 		return [
 			n === 1
@@ -442,7 +444,7 @@ export function capability(t: Tower, hub = false) {
 					: "Reduced armour damage ×0.7";
 	return [
 		k === 10
-			? "Pull once • bosses immune • slows on landing"
+			? `Pull once • ${c === 5 ? "XL + Industrial" : c === 4 ? "Benchy XL" : "bosses immune"} • slows on landing`
 			: k === 11
 				? `Burst • ${c === 5 ? 4 : 2}× vs slow, freeze or mark`
 				: "",

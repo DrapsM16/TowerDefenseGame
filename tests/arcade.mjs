@@ -19,11 +19,14 @@ p.on("pageerror", (e) => {
 });
 p.setDefaultTimeout(15000);
 const click = (id) => p.click("#" + id);
-const map = (x, y) =>
-	p.mouse.click(
-		576 + ((x - 60) * 1152) / 124,
-		360 + ((y - 37) * Math.cos(0.35) * 1152) / 124,
+async function map(x, y) {
+	const { width, height } = await p.locator("#view").boundingBox();
+	const scale = Math.min(width / 124, height / 74);
+	await p.mouse.click(
+		width / 2 + (x - 60) * scale,
+		height / 2 + (y - 37) * Math.cos(0.35) * scale,
 	);
+}
 try {
 	await p.goto(process.env.URL || "http://localhost:4173");
 	await click("newGame");
@@ -47,8 +50,8 @@ try {
 	await click("x");
 	await p.evaluate(() => (state().cash = 2500));
 	await click("buy10");
-	await map(36, 21);
-	await map(36, 21);
+	await map(36, 17);
+	await map(36, 17);
 	await click("landing");
 	await map(28, 20);
 	await p.waitForFunction(() => state().towers[1]?.landing !== undefined);
@@ -56,7 +59,7 @@ try {
 	await click("buy11");
 	await map(23, 30);
 	await click("buy3");
-	await map(36, 40);
+	await map(50, 48);
 	await p.evaluate(() => {
 		const g = state();
 		const r = g.towers.find((t) => t.k === 3);

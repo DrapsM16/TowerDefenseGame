@@ -1,0 +1,102 @@
+body.atHome #view {
+	width: 100vw;
+}
+#lobby:has(.factoryHome) {
+	background:
+		linear-gradient(#061323c7, transparent 38%, transparent 75%, #051426a6),
+		radial-gradient(ellipse, transparent 34%, #07172a66);
+	overflow: hidden;
+}
+.factoryHome {
+	position: fixed;
+	inset: 0;
+	text-align: center;
+}
+.factoryHome .brand {
+	position: absolute;
+	top: 6%;
+	width: 100%;
+	margin: 0;
+	font-size: clamp(26px, min(6.7vw, 10vh), 106px);
+	pointer-events: none;
+}
+.factoryHome .balance {
+	position: absolute;
+	top: 3%;
+	right: 2%;
+	border-radius: 2em;
+	background: #102039cf;
+	color: #ffd471;
+	padding: 0.44em 1em;
+	font-size: clamp(13px, 1.25vw, 22px);
+}
+.factoryHome #resumeRun {
+	position: absolute;
+	left: 50%;
+	bottom: 3%;
+	transform: translateX(-50%);
+	white-space: nowrap;
+	background: #10263c;
+	border: 2px solid #61f5cf;
+	padding: 0.56em 1.5em;
+}
+.stations button,
+.stations button:active {
+	position: absolute;
+	transform: translate(-50%, -70%);
+	background: none;
+	box-shadow: none;
+	border: 0;
+	padding: 0;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	touch-action: manipulation;
+}
+.stations b {
+	display: block;
+	white-space: nowrap;
+	transform: translateY(64%);
+	background: #102438;
+	border: 2px solid #071423;
+	border-bottom: 4px solid var(--stripe);
+	box-shadow: 0 3px 0 #081625;
+	border-radius: 0.61em;
+	padding: 0.29em 1.1em;
+	color: #fff;
+	font:
+		800 clamp(15px, min(2.12vw, 3.5vh), 36px) / 1.05 BarlowCondensed,
+		sans-serif;
+	letter-spacing: 0.02em;
+}
+.stations #newGame b::before {
+	content: "";
+	display: inline-block;
+	border: 0.33em solid transparent;
+	border-left: 0.55em solid currentColor;
+	margin-right: 0.04em;
+}
+.stations #newGame b {
+	background: #ffab2b;
+	color: #201a18;
+	border-bottom-color: #d66c19;
+	font-size: clamp(19px, min(2.55vw, 4.1vh), 44px);
+	padding-inline: 1.3em;
+}
+.stations button:is(:hover, :focus-visible) {
+	filter: brightness(1.26);
+}
+@media (max-aspect-ratio: 115 / 100) {
+	.factoryHome .brand {
+		top: 6.5%;
+		font-size: min(10vw, 7vh);
+	}
+	.factoryHome .balance {
+		top: 1%;
+		font-size: 12px;
+	}
+	.stations b {
+		font-size: clamp(14px, min(5vw, 3vh), 24px);
+		padding-inline: 0.8em;
+	}
+}

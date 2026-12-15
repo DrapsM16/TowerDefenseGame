@@ -32,7 +32,7 @@ export const ink = "203249",
 		"ee73cf",
 		"6ce9ff",
 	];
-export function art(scene: Scene, miniature = false, map = 0) {
+export function art(scene: Scene, miniature = false, map = 0, controls = true) {
 	const layout = maps[map],
 		length = (layout.route.length - 1) / 4,
 		at = (d: number) => sample(d, map);
@@ -151,38 +151,40 @@ export function art(scene: Scene, miniature = false, map = 0) {
 		}
 		resize();
 	}
-	canvas.onwheel = (e) => {
-		e.preventDefault();
-		zoom = Math.min(
-			inspect ? 10 : 3,
-			Math.max(1, zoom * Math.exp(-e.deltaY * 0.001)),
+	if (controls) {
+		canvas.onwheel = (e) => {
+			e.preventDefault();
+			zoom = Math.min(
+				inspect ? 10 : 3,
+				Math.max(1, zoom * Math.exp(-e.deltaY * 0.001)),
+			);
+			resize();
+		};
+		canvas.oncontextmenu = (e) => e.preventDefault();
+		canvas.onpointerdown = (e) => {
+			if (e.button || inspect) {
+				drag = true;
+				canvas.setPointerCapture(e.pointerId);
+			}
+		};
+		canvas.onpointerup = canvas.onpointercancel = () => (drag = false);
+		const pan = (e: PointerEvent) => {
+			if (!drag) return;
+			if (inspect && !e.button && e.buttons === 1) {
+				yaw += e.movementX * 0.008;
+				pitch = Math.min(1.35, Math.max(0.05, pitch + e.movementY * 0.006));
+			} else {
+				const k = (2 * (cam.orthoRight ?? 60)) / canvas.clientWidth;
+				cx = Math.max(0, Math.min(120, cx - e.movementX * k));
+				cy = Math.max(0, Math.min(74, cy - e.movementY * k));
+			}
+			resize();
+		};
+		canvas.addEventListener("pointermove", pan);
+		scene.onDisposeObservable.add(() =>
+			canvas.removeEventListener("pointermove", pan),
 		);
-		resize();
-	};
-	canvas.oncontextmenu = (e) => e.preventDefault();
-	canvas.onpointerdown = (e) => {
-		if (e.button || inspect) {
-			drag = true;
-			canvas.setPointerCapture(e.pointerId);
-		}
-	};
-	canvas.onpointerup = canvas.onpointercancel = () => (drag = false);
-	const pan = (e: PointerEvent) => {
-		if (!drag) return;
-		if (inspect && !e.button && e.buttons === 1) {
-			yaw += e.movementX * 0.008;
-			pitch = Math.min(1.35, Math.max(0.05, pitch + e.movementY * 0.006));
-		} else {
-			const k = (2 * (cam.orthoRight ?? 60)) / canvas.clientWidth;
-			cx = Math.max(0, Math.min(120, cx - e.movementX * k));
-			cy = Math.max(0, Math.min(74, cy - e.movementY * k));
-		}
-		resize();
-	};
-	canvas.addEventListener("pointermove", pan);
-	scene.onDisposeObservable.add(() =>
-		canvas.removeEventListener("pointermove", pan),
-	);
+	}
 	function point(e: MouseEvent) {
 		const ray = scene.createPickingRay(
 			e.offsetX,
@@ -307,7 +309,7 @@ export function art(scene: Scene, miniature = false, map = 0) {
 			for (const x of [6, 11, 16]) box("8da3c8", x, y, 2, 4.6, 3, 1);
 		}
 		for (let x = 8; x < 116; x += 18) box("627399", x, 38, 0.02, 0.2, 59, 0.03);
-	} else {
+	} else if (map === 3) {
 		// Reactor stacks connected by illuminated power buses
 		for (const y of [6, 9, 70]) {
 			box("122c3e", 60, y, 0.4, 116, 1.5, 0.8);
@@ -339,6 +341,120 @@ export function art(scene: Scene, miniature = false, map = 0) {
 			box("35716e", x, 38, 0.022, 0.28, 60, 0.033);
 			for (const y of [13, 37, 57])
 				disk("4f9387", x, y, 0.046, 0.65, 0.044, undefined, 6);
+		}
+	}
+	// These surveyed rectangles also drive placement and the map picker.
+	for (const [l, t, r, b] of layout.blocked ?? []) {
+		const w = r - l,
+			d = b - t,
+			x = (l + r) / 2,
+			y = (t + b) / 2;
+		if (map === 4) {
+			box("699bb7", x, y, 0.5, w, d, 1);
+			box("eafaff", x, y, 1.06, w - 0.34, d - 0.26, 0.47);
+			for (let j = l + 2.8; j < r - 1.7; j += 5.25)
+				for (let v = t + 2.5; v < b - 1.7; v += 5.9) {
+					const size = 0.67 + 0.34 * Math.abs(Math.sin(j * 14 + v));
+					disk("654643", j, v, 1.8, 0.51, 1.25, undefined, 6);
+					for (let layer = 0; layer < 3; layer++) {
+						const z = 2.46 + layer * 1.32 * size,
+							rad = (2.34 - layer * 0.54) * size;
+						const cone = (h: number, rr: number, col: string) =>
+							part(
+								B.CreateCylinder(
+									"fir",
+									{
+										tessellation: 7,
+										diameterTop: 0.12,
+										diameterBottom: rr * 2,
+										height: 2.9 * size,
+									},
+									scene,
+								),
+								col,
+								j,
+								v,
+								h,
+							);
+						cone(z, rad, "19686b");
+						cone(z + 0.48, rad * 0.87, "f2fcff");
+					}
+				}
+			for (let j = l + 1; j < r - 1; j += 4)
+				disk("f8fcff", j, b - 0.45, 1.08, 0.68, 0.66, undefined, 8);
+		} else {
+			box("091b37", x, y, 0.064, w, d, 0.11);
+			box("0e4662", x, y, 0.14, w - 0.66, d - 0.66, 0.09);
+			for (const s of [-1, 1]) {
+				box(
+					s === 1 ? "fe619d" : "45e8ff",
+					x,
+					y + s * (d / 2 - 0.16),
+					0.26,
+					w,
+					0.28,
+					0.3,
+				);
+				box("152841", x + s * (w / 2 - 0.15), y, 0.19, 0.42, d, 0.42);
+			}
+			for (let v = t + 1.2; v < b - 0.5; v += 1.7)
+				for (let j = l + 2; j < r - 1; j += 4.8) {
+					box(
+						(v + j) % 3 > 2 ? "26a2bd" : "225675",
+						j + 0.66 * Math.sin(j + v),
+						v,
+						0.225,
+						1.61 + 0.62 * Math.cos(v),
+						0.18,
+						0.05,
+					);
+				}
+			for (let j = l + 5; j < r - 4; j += 13)
+				if (d > 9) {
+					const boat = group(j, y, 0.23);
+					boat.rotation.y = 0.18 * Math.cos(j);
+					box(ink, 0, 0, 0.59, 8.4, 3.47, 1.18, boat);
+					box(white, 0, 0, 1.27, 7.92, 3.21, 0.29, boat);
+					box("1c3458", 2, 0, 2, 2.3, 2.76, 1.23, boat);
+					box("58ecef", 2, 0, 2.72, 2.54, 2.92, 0.32, boat);
+					for (const dir of [-1, 1])
+						box(
+							dir === 1 ? "f44486" : "8d63fb",
+							-1.5,
+							dir * 0.74,
+							2,
+							4.3,
+							1.3,
+							1.2,
+							boat,
+						);
+				}
+		}
+	}
+	if (map >= 4) {
+		for (let i = 0; i < 15; i++) {
+			const x = 6 + i * 7.6,
+				h = 2 + ((i * 7) % 5);
+			if (map === 4) {
+				box("769bb6", x, 5, 1.75, 7.2, 6.5, 3.5);
+				box("e5fbff", x, 5, 3.66, 7.3, 6.6, 0.5);
+				for (const s of [-1, 1])
+					box("316386", x + s * 1.55, 8.3, 2.17, 2, 0.15, 1.3);
+			} else {
+				box("192141", x, 5, h / 2, 6.9, 6.35, h);
+				box("292953", x, 5, h + 0.17, 6.35, 5.8, 0.34);
+				for (let k = -2; k <= 2; k++)
+					box(
+						(i + k) % 2 ? "ee66c2" : "54dfed",
+						x + k * 1.19,
+						8.23,
+						h - 0.86,
+						0.65,
+						0.15,
+						0.55,
+					);
+				box(i % 2 ? "ee66c2" : "54dfed", x, 5, h + 0.41, 4.76, 0.46, 0.13);
+			}
 		}
 	}
 	for (const [x, y] of [
@@ -397,56 +513,160 @@ export function art(scene: Scene, miniature = false, map = 0) {
 			b = at(d + 0.5);
 		return Math.atan2(b.y - a.y, b.x - a.x);
 	}
-	for (let i = 0; i < length; i += 0.75) {
-		const a = at(i);
-		box(ink, a.x, a.y, 0.11, 1.2, 3.75, 0.2).rotation.y = angle(i);
-		box("435774", a.x, a.y, 0.23, 1.1, 3, 0.12).rotation.y = angle(i);
+	// Extrude the belt cross section around the sampled centreline.
+	const rail = (offset: number, h: number) =>
+		layout.route.map(({ x, y }, i) => {
+			const theta = angle(i / 4);
+			return new Vector3(
+				x - Math.sin(theta) * offset,
+				h,
+				-y - Math.cos(theta) * offset,
+			);
+		});
+	function strip(name: string, colour: string, profile: number[][]) {
+		const mesh = B.CreateRibbon(
+			name,
+			{
+				pathArray: profile.map(([off, h]) => rail(off, h)),
+				sideOrientation: Mesh.DOUBLESIDE,
+			},
+			scene,
+		);
+		mesh.material = mat(colour);
+		mesh.isPickable = false;
 	}
-	for (let i = 0; i < length; i += 3) {
-		const a = at(i);
-		box("374862", a.x, a.y, 0.31, 0.12, 3, 0.04).rotation.y = angle(i);
+	strip("chassis", ink, [
+		[-1.88, 0.01],
+		[-1.88, 0.23],
+		[1.88, 0.23],
+		[1.88, 0.01],
+	]);
+	strip("rubber", "435774", [
+		[-1.5, 0.27],
+		[1.5, 0.27],
+	]);
+	for (const side of [-1, 1]) {
+		strip("guide", "899cb2", [
+			[side * 1.58, 0.24],
+			[side * 1.76, 0.24],
+		]);
+		strip("lip", "283b52", [
+			[side * 1.49, 0.23],
+			[side * 1.49, 0.29],
+		]);
 	}
+	for (let i = 0; i < length; i += 2) {
+		const q = at(i),
+			theta = angle(i);
+		box("344960", q.x, q.y, 0.279, 0.075, 2.96, 0.014).rotation.y = theta;
+		if (Math.abs(Math.sin(angle(i + 0.65) - angle(i - 0.65))) > 0.12) {
+			const side = -Math.sign(Math.sin(angle(i + 0.65) - angle(i - 0.65)));
+			box(
+				gold,
+				q.x - side * 1.68 * Math.sin(theta),
+				q.y + side * 1.68 * Math.cos(theta),
+				0.26,
+				0.83,
+				0.24,
+				0.032,
+			).rotation.y = theta;
+		}
+	}
+	if (map === 3)
+		for (const [x, y] of [
+			[67, 40],
+			[90, 45],
+		]) {
+			disk(ink, x, y, 0.3, 2.65, 0.07, undefined, 16);
+			disk(metal, x, y, 0.34, 2.32, 0.04, undefined, 16);
+			disk("435774", x, y, 0.37, 2.04, 0.03, undefined, 16);
+			for (const side of [-1, 1])
+				for (const dir of [-1, 1])
+					disk(gold, x + side * 1.54, y + dir * 1.54, 0.395, 0.13, 0.04);
+		}
 	function merge(meshes: Mesh[]) {
 		for (const m of mats.values()) {
 			const list = meshes.filter((q) => q.material === m);
 			if (list.length > 1) Mesh.MergeMeshes(list, true, true);
 		}
 	}
-	for (const [x, y, r] of layout.pools) {
-		disk(ink, x, y, 0.09, r + 0.52, 0.18, undefined, 48);
-		disk(metal, x, y, 0.19, r + 0.29, 0.09, undefined, 48);
-		disk("ff4a12", x, y, 0.27, r, 0.09, undefined, 48);
-		disk("ff9024", x, y, 0.325, r * 0.84, 0.035, undefined, 48);
-		for (let i = 0; i < 12; i++) {
-			const a = (i * Math.PI) / 6;
-			box(
-				i % 2 ? gold : ink,
-				x + (r + 0.27) * Math.cos(a),
-				y + (r + 0.27) * Math.sin(a),
-				0.25,
-				0.47,
-				1.05,
-				0.09,
-			).rotation.y = a;
+	// Use the exact placement boundary for the molten surface and its steel coping.
+	for (const { x, y, rim, edges } of layout.pools) {
+		const loop = [...rim, rim[0]];
+		const ring = (scale: number, h: number) =>
+			loop.map(
+				(q) => new Vector3(x + (q.x - x) * scale, h, -y - (q.y - y) * scale),
+			);
+		const fill = (colour: string, scale: number, h: number) => {
+			const surface = B.CreateRibbon(
+				"melt",
+				{
+					pathArray: [ring(scale, h), ring(0, h)],
+					sideOrientation: Mesh.DOUBLESIDE,
+				},
+				scene,
+			);
+			surface.material = mat(colour);
+			surface.isPickable = false;
+		};
+		fill("e9401c", 1, 0.14);
+		fill("ff7620", 0.92, 0.16);
+		fill("ff9e27", 0.78, 0.18);
+		for (const { q, b, dx, dy, len } of edges) {
+			const theta = Math.atan2(dy, dx),
+				mx = (q.x + b.x) / 2,
+				my = (q.y + b.y) / 2;
+			box(ink, mx, my, 0.16, len + 0.5, 0.78, 0.32).rotation.y = theta;
+			box("8694a1", mx, my, 0.34, len, 0.39, 0.08).rotation.y = theta;
+			const count = Math.max(1, Math.round(len / 3.5));
+			for (let j = 0; j < count; j++) {
+				const u = (j + 0.5) / count;
+				box(
+					"324660",
+					q.x + dx * u,
+					q.y + dy * u,
+					0.42,
+					0.32,
+					0.74,
+					0.13,
+				).rotation.y = theta;
+			}
+			disk(ink, q.x, q.y, 0.23, 0.47, 0.45, undefined, 8);
+			disk(gold, q.x, q.y, 0.49, 0.21, 0.1, undefined, 6);
+		}
+		const feed = edges.reduce((a, b) => (a.len > b.len ? a : b));
+		const port = group((feed.q.x + feed.b.x) / 2, (feed.q.y + feed.b.y) / 2);
+		port.rotation.y = Math.atan2(feed.dy, feed.dx);
+		box(ink, 0, 0, 0.45, 2.8, 1.58, 0.9, port);
+		box(metal, 0, 0, 1, 2.51, 1.33, 0.31, port);
+		for (const d of [-0.73, 0, 0.73]) {
+			box("ffc245", d, 0.87, 0.51, 0.33, 1.5, 0.45, port);
+			box(ink, d, 0, 1.19, 0.31, 0.85, 0.08, port);
 		}
 	}
+	// Parent transforms must be baked before merging the inlet grilles.
+	for (const m of scene.meshes) if (m.parent) m.computeWorldMatrix(true);
 	merge(scene.meshes.slice() as Mesh[]);
-	const bubbles = layout.pools.flatMap(([x, y, r]) =>
-		Array.from({ length: 10 }, (_, i) =>
-			disk(
-				i % 2 ? "ffe060" : "ff6024",
-				x + r * (0.3 + 0.06 * i) * Math.cos(i * 2.4),
-				y + r * (0.3 + 0.06 * i) * Math.sin(i * 2.4),
-				0.39,
-				0.18 + i * 0.049,
-				0.09,
+	const bubbles = layout.pools.flatMap(({ x, y, rim }) =>
+		rim.flatMap((q, i) =>
+			[0.37, 0.69].map((f, j) =>
+				disk(
+					i % 2 ? "ffe060" : "ff6624",
+					x + f * (q.x - x),
+					y + f * (q.y - y),
+					0.22,
+					0.18 + 0.09 * ((i + j) % 4),
+					0.085,
+					undefined,
+					10,
+				),
 			),
 		),
 	);
 	const arrows = Array.from({ length: Math.floor(length / 10) }, () => {
 		const g = group();
 		for (const s of [-1, 1])
-			box("ffe5a2", 0, s * 0.4, 0.37, 1.15, 0.32, 0.1, g).rotation.y =
+			box("ffe5a2", 0, s * 0.4, 0.47, 1.15, 0.32, 0.1, g).rotation.y =
 				-s * 0.74;
 		return g;
 	});
@@ -468,7 +688,7 @@ export function art(scene: Scene, miniature = false, map = 0) {
 		m.rotation.y = a + Math.PI / 2;
 		studs.push(m);
 	}
-	const fans = [46, 52, 58].map((x) => {
+	const fans = (map >= 4 ? [] : [46, 52, 58]).map((x) => {
 		disk(ink, x, 7, 1.85, 2.95, 0.66);
 		disk("428094", x, 7, 2.22, 2.6, 0.16);
 		const rotor = group(x, 7, 2.5);

@@ -22,7 +22,7 @@ function positions(map: number) {
 		}
 	return places.sort((a, b) => b.score - a.score).map(({ x, y }) => ({ x, y }));
 }
-for (let m = 0; m < 4; m++) {
+for (let m = Number(process.env.FIRST_MAP ?? 0); m < maps.length; m++) {
 	const spots = positions(m);
 	for (const goal of [40, 60, 80, 100])
 		for (const hero of [0, 1, 2]) {
@@ -39,33 +39,45 @@ for (let m = 0; m < 4; m++) {
 					? [1, 2, 9]
 					: process.env.HUB_FIRST
 						? [1, 2, 9, 3]
-						: [1, 2, 3, 9])
+						: process.env.MARK
+							? [1, 2, 3, 9, 5, 4]
+							: [1, 2, 3, 9])
 					if (!g.towers.some((t) => t.k === k)) {
 						const placement =
 							k === 3 && process.env.EDGE_FARM
 								? spots.find(
 										(p) =>
-											fits(p, g.towers, m) &&
+											fits(p, g.towers, m, k) &&
+											!terrain(p, m, k) &&
 											dist(p, g.towers[0]) > 15 &&
 											dist(p, g.towers[0]) < 21,
 									)
 								: undefined;
-						g.place(placement ?? next(), k);
+						const site =
+							placement ??
+							spots.find((p) => fits(p, g.towers, m, k) && !terrain(p, m, k));
+						if (!site) continue;
+						g.place(site, k);
 						break;
 					}
 				for (const t of g.towers) {
-					if (t.k >= 10) continue;
-					const side = t.k === 3 ? Number(process.env.FARM_PATH ?? 0) : 2;
+					if (t.k >= 12) continue;
+					const focused = process.env.FOCUS && t.k === 1;
+					const lead = focused && t === g.towers.find((q) => q.k === 1);
+					const side =
+						t.k === 3 ? Number(process.env.FARM_PATH ?? 0) : lead ? 0 : 2;
+					const cross = focused && !lead ? 1 : 0;
 					for (const p of [
-						0,
-						0,
+						cross,
+						cross,
 						t.k === 3 && side === 1 ? 1 : 2,
 						t.k === 3 && side === 1 ? 1 : 2,
 						side,
 						side,
 						side,
 					]) {
-						if (t.k === 3 && p !== side && t.tiers[p] >= 2) continue;
+						if ((t.k === 3 || focused) && p !== side && t.tiers[p] >= 2)
+							continue;
 						if (g.plans[t.k][p] === t.tiers[p]) g.research(t.k, p);
 						g.upgrade(t, p);
 					}
@@ -77,14 +89,25 @@ for (let m = 0; m < 4; m++) {
 					!saving &&
 					w > 24 &&
 					g.cash > 1500 &&
-					g.towers.length < (w > 80 ? 42 : 24)
-				)
-					g.place(next(), 1);
+					g.towers.length < (process.env.DENSE ? 60 : w > 80 ? 42 : 24)
+				) {
+					const point = next();
+					if (point) g.place(point, 1);
+				}
 				const hp = g.lives;
 				g.play();
 				let ticks = 0;
 				while (!g.paused && ticks++ < 8000) {
-					if (g.enemies.some((e) => e.k >= 10)) g.special();
+					if (g.enemies.some((e) => e.k >= 10)) {
+						g.special();
+						if (
+							process.env.DENSE &&
+							g.enemies.some(
+								(e) => e.k >= 10 && Math.hypot(e.x - 32, e.y - 35) < 11,
+							)
+						)
+							g.coolBend();
+					}
 					if (farm && farm.tiers[1] === 5 && !farm.cd) {
 						const before = g.cash;
 						activate(g, farm);

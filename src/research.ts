@@ -1,3 +1,4 @@
+import { rack } from "./rack";
 import { capability } from "./paths";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
@@ -38,7 +39,7 @@ function preview() {
 	let current = tower({ x: -3, y: 0 }, 0, 1),
 		stamp = 0;
 	engine.runRenderLoop(() => {
-		if (!dialog.open) return;
+		if (!dialog.open || !stage.isConnected) return;
 		const sec = prefs.motion ? 0 : (performance.now() - stamp) / 1000;
 		w.cam.position.set(0, 12, -16);
 		w.cam.setTarget(new Vector3(0, 1.5, 0));
@@ -126,24 +127,25 @@ export function research(
 		n = Math.min(5, g.plans[k][p] + 1);
 	const get = (id: string) =>
 		dialog.querySelector(`#${id}`) as HTMLButtonElement;
+	function catalog() {
+		dialog.innerHTML = `<div class="bpHead"><h2>Blueprints</h2><button id="return">Close ×</button></div><div id="catalog">${rack(g)}</div>`;
+		get("return").onclick = () => dialog.close();
+		names.forEach((_, i) => {
+			get(`tab${i}`).onclick = () => {
+				k = i;
+				p = 0;
+				pinned = false;
+				n = Math.min(5, g.plans[k][0] + 1);
+				draw();
+			};
+		});
+		dialog.scrollTop = 0;
+	}
 	function draw() {
 		const plan = g.plans[k],
 			count = plan.reduce((a, b) => a + b, 0);
 		dialog.innerHTML =
-			"<nav>" +
-			names
-				.map(
-					(s, i) =>
-						'<button id="tab' +
-						i +
-						'" class="' +
-						(i === k ? "on" : "") +
-						'">' +
-						s +
-						"</button>",
-				)
-				.join("") +
-			'<button id="return">Close ×</button></nav><p><strong>' +
+			`<div class="bpHead"><button id="allTowers">‹ Towers</button><img alt="" data-model="${k},0,0,0"><h2>${names[k]}</h2><button id="return">Close ×</button></div><p><strong>` +
 			Math.floor(g.xp[k]) +
 			" XP</strong> · " +
 			Math.floor(g.lifetime[k]) +
@@ -153,14 +155,8 @@ export function research(
 		get("stage").append(stage);
 		render ??= preview();
 		get("return").onclick = () => dialog.close();
-		names.forEach((_, i) => {
-			get(`tab${i}`).onclick = () => {
-				k = i;
-				pinned = false;
-				n = Math.min(5, g.plans[k][p] + 1);
-				draw();
-			};
-		});
+		get("allTowers").onclick = catalog;
+		dialog.scrollTop = 0;
 		const base = tower({ x: 0, y: 0 }, k, 1);
 		function choose(i: number, t: number) {
 			p = i;
@@ -234,5 +230,6 @@ export function research(
 			}
 		};
 	}
-	draw();
+	if (selected) draw();
+	else catalog();
 }

@@ -46,3 +46,9 @@ Gross income excludes purchases and discounts. Late failure is possible even wit
 Run npm test for 33 checks including claw travel, save recovery in flight, press combos, scatter, collection accounting and version 4 migration. The v5 save adds tower types 10 and 11. Heroes retain IDs 12–14 and ability fixtures still serialize as kinds 0 and 1.
 
 The standard tests/balance.ts strategy with the adjusted ranges cleared 42 of 48 simulations (12/12 each on Easy, Medium and Hard, 6/12 on Final). This strategy does not buy either new machine. Dedicated tests exercise their interaction. For browser coverage run tests/arcade.mjs with CHROME and URL set like the factory test. It uses the Core Foundry route, previews Tundra, sets a Grappler landing point, places a Press and a Recycler and collects individual curls.
+
+## Workshop update
+
+The standard balance script cleared 58 of 72 map, wave and hero combinations, including every Easy and Medium run. This compares one automated strategy across maps. It does not establish that every Final challenge is beatable.
+
+Run npm test, npm run lint, npm run build and npm run standalone. With CHROME set to a Chromium executable and URL pointing to the standalone build, run the scripts in tests with Node (studio.mjs, full.mjs, factory.mjs, arcade.mjs, locations.mjs). The locations test advances an Easy run to its completion boundary to check medal persistence and stages upgraded towers to check tray controls.

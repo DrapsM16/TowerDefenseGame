@@ -6,30 +6,7 @@
 	overflow: auto;
 	z-index: 15;
 	color: #eff6ff;
-	background:
-		radial-gradient(ellipse at 50% 30%, #25627588, #071528d9 80%),
-		repeating-linear-gradient(0deg, #143047 0 3px, transparent 3px 52px),
-		repeating-linear-gradient(90deg, #143047 0 3px, #24526a 3px 52px);
-}
-#lobby::before,
-#lobby::after {
-	content: "";
-	position: fixed;
-	top: 0;
-	left: 0;
-	right: 0;
-	height: 1.8vh;
-	background: repeating-linear-gradient(
-		-55deg,
-		#e89930 0 22px,
-		#142338 22px 44px
-	);
-	border-bottom: 5px solid #07192e;
-}
-#lobby::after {
-	top: auto;
-	bottom: 0;
-	transform: rotate(180deg);
+	background: #061626a8;
 }
 .terminal {
 	width: min(90vw, 980px);
@@ -53,27 +30,12 @@
 	letter-spacing: 0.045em;
 	font-weight: 1000;
 }
-.stations,
 .maps,
 .levels {
 	display: grid;
 	grid-template-columns: repeat(4, 1fr);
 	gap: 1vw;
 }
-.stations button {
-	background: linear-gradient(155deg, #355779, #142740 72%);
-	border: 3px solid #091732;
-	border-bottom: 6px solid var(--stripe);
-	box-shadow:
-		0 6px #061327,
-		inset 0 3px #6186a6;
-	border-radius: 18px;
-	position: relative;
-	color: var(--stripe);
-	font-size: clamp(13px, 1.65vw, 24px);
-	padding: 1em 0.3em;
-}
-.stations img,
 .products img {
 	display: block;
 	width: 95%;
@@ -81,17 +43,6 @@
 	object-fit: contain;
 	margin: 0 auto 10px;
 	filter: drop-shadow(0 7px 2px #0b1b34);
-}
-.stations button:hover {
-	transform: translateY(-4px);
-}
-#newGame {
-	background: linear-gradient(150deg, #a8541e, #482537);
-	color: #fff4cd;
-}
-.balance {
-	color: #ffd17d;
-	margin-top: 4vh;
 }
 #launch,
 #resumeRun {
@@ -206,15 +157,6 @@
 	overflow: auto;
 	padding: 3px;
 }
-#towerRack .category {
-	grid-template-rows: auto;
-	grid-auto-rows: minmax(0, 1fr);
-	min-height: 110px;
-}
-#towerRack .category:has(.shop:nth-child(4)) {
-	flex: 1.45;
-	min-height: 158px;
-}
 #powerRack:not([hidden]) {
 	font-size: 0.86em;
 	text-align: center;
@@ -266,7 +208,6 @@
 	margin: 6px;
 }
 @media (max-width: 650px) {
-	.stations,
 	.maps,
 	.levels {
 		grid-template-columns: repeat(2, 1fr);

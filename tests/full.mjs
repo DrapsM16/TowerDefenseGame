@@ -27,9 +27,11 @@ async function click(id) {
 	await p.click("#" + id, { timeout: 10000 });
 }
 async function map(x, y) {
+	const { width, height } = await p.locator("#view").boundingBox();
+	const scale = Math.min(width / 124, height / 74);
 	await p.mouse.click(
-		432 + ((x - 60) * 864) / 124,
-		270 + ((y - 37) * Math.cos(0.35) * 864) / 124,
+		width / 2 + (x - 60) * scale,
+		height / 2 + (y - 37) * Math.cos(0.35) * scale,
 	);
 }
 try {
@@ -41,7 +43,8 @@ try {
 	);
 	assert.equal(await p.locator(".category").count(), 4);
 	await p.waitForFunction(
-		() => document.querySelectorAll(".stations img[data-loaded]").length === 4,
+		() =>
+			document.querySelectorAll(".stations button[style*=left]").length === 4,
 	);
 	await shot("lobby");
 	await click("workshop");
@@ -148,7 +151,16 @@ try {
 	await click("settings");
 	await click("lab");
 	await click("x");
+	const beforeRent = await p.evaluate(() => state().cash);
 	await click("chill");
+	await p.waitForSelector("#confirmRent");
+	assert.equal(await p.evaluate(() => state().cash), beforeRent);
+	await shot("confirm");
+	await click("cancelRent");
+	assert.equal(await p.evaluate(() => state().rentals), 0);
+	await click("chill");
+	await click("confirmRent");
+	assert.equal(await p.evaluate(() => state().cash), beforeRent - 100);
 	await p.waitForFunction(() => state().chill === 450);
 	await shot("chill");
 	console.log(
