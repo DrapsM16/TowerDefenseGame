@@ -1,3 +1,4 @@
+import {save,load,encode,decode,slot,warning} from "./save"
 import {paths,details} from "./paths";import {activate,kinds} from "./combat"
 import {foes} from "./foes"
 import {Engine} from '@babylonjs/core/Engines/engine'
@@ -11,8 +12,8 @@ import './style.css'
 const el=(id:string)=>document.getElementById(id)!
 const canvas=document.querySelector('canvas')!,engine=new Engine(canvas,true),scene=new Scene(engine),world=art(scene)
 const renderFoes=foes(world)
-let g=new Game(),clock=new Clock(),draw=models(world),choice=-1,pick:Tower|undefined,mouse:Point|undefined,inspect=false,prior=true
-function restart(){g=new Game();clock=new Clock();location.reload()}
+let g=await load(),clock=new Clock(),draw=models(world),choice=-1,pick:Tower|undefined,mouse:Point|undefined,inspect=false,prior=true
+async function restart(){if(!g.sandbox){const fresh=new Game();fresh.playerXP=g.playerXP;fresh.xp=g.xp;g=fresh;await save(g)}location.reload()}
 const btn=(id:string,title:string,txt:string)=>'<button id="'+id+'" title="'+title+'" aria-label="'+title+'">'+txt+'</button>'
 function icon(i:number){return '<svg viewBox="0 0 96 70" stroke="#172844" stroke-width="4" stroke-linejoin="round"><ellipse cx="48" cy="55" rx="33" ry="10" fill="#627897"/><ellipse cx="48" cy="50" rx="32" ry="10" fill="#fff"/><g fill="#'+colors[i]+'">'+[
 '<path d="M32 50V23H55V50Z"/><rect x="17" y="9" rx="8" width="44" height="28"/><circle cx="33" cy="23" r="7" fill="#fff"/><path fill="#ccc" d="M61 14L87 22V32L61 32Z"/>',
@@ -32,7 +33,23 @@ window.onresize=resize
 function toggle(){inspect=!inspect;if(inspect){prior=g.paused;g.paused=true;close()}else g.paused=prior
 document.body.classList.toggle('inspect',inspect);el('hud').hidden=inspect;world.inspection(inspect);resize()}
 el('eye').onclick=toggle
-el('settings').onclick=()=>{close();panel.hidden=false;panel.innerHTML='Right drag to pan • Wheel to zoom • I to inspect and return'+btn("lab","Sandbox","Sandbox")+btn('reset','Restart','Restart run')+btn('x','Close','Close');el("lab").onclick=sandbox;el('reset').onclick=restart;el('x').onclick=close}
+el('settings').onclick=()=>{
+ if(g.status)return
+ g.paused=true;close();panel.hidden=false
+ panel.innerHTML='<h2>Workshop • Guest '+slot+'</h2><strong>Level '+(1+Math.floor(g.playerXP/250))+' • '+g.playerXP%250+'/250 XP</strong><small>Additional machines arrive in a future release.</small>'+names.map((n,i)=>n+' • '+Math.floor(g.xp[i])+' XP').join('<br>')+'<div class="row">'+[1,2,3].map(i=>btn('guest'+i,'Switch profile','Guest '+i)).join('')+'</div><small>Right drag to pan • Wheel to zoom • I to inspect and return</small><div id="prefs"></div>'+btn('lab','Sandbox','Sandbox')+btn('export','Backup','Export save')+'<label>Import<input type="file" id="import" accept=".json"></label>'+btn('reset','Restart','Restart run')+btn('x','Close','Close')
+ for(let i=1;i<=3;i++)el('guest'+i).onclick=async()=>{await save(g);localStorage.setItem('guest',String(i));location.reload()}
+ el('lab').onclick=async()=>{await save(g);sandbox()}
+ el('reset').onclick=()=>{if(confirm('Restart this run? Earned XP stays.'))restart()}
+ el('x').onclick=close
+ ;(el('export') as HTMLButtonElement).disabled=g.sandbox
+ el('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([encode(g)]));a.download='DrapsLabs-'+slot+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+ el('import').onchange=async e=>{const f=(e.target as HTMLInputElement).files?.[0];if(!f)return;try{let run=decode(await f.text());if(confirm('Replace this guest save?')){g=run;g.paused=true;await save(g);location.reload()}}catch{alert('Invalid or damaged save')}}
+}
+let last=''
+function checkpoint(){if(g.sandbox)return;const key=[g.cleared,g.status,g.cash,g.paused,g.running,g.auto,g.speed,g.id,g.towers.map(t=>t.mode)].join()
+ if((g.paused||last.split(',')[0]!==String(g.cleared))&&last!==key){last=key;void save(g)}}
+window.addEventListener('pagehide',()=>void save(g))
+if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js')
 el('play').onclick=()=>g.play();el('pause').onclick=()=>g.paused=true;el('speed').onclick=()=>g.speed=g.speed%3+1;el('auto').onclick=()=>g.auto=!g.auto
 names.forEach((_,i)=>{const b=el('buy'+i);b.onclick=()=>{let last=choice;close();if(last!==i){choice=i;b.classList.add('on')}}})
 function pointer(e:MouseEvent){const a=world.point(e);if(e.shiftKey){a.x=Math.round(a.x/5)*5;a.y=Math.round(a.y/5)*5}return a}
@@ -63,8 +80,8 @@ function sandbox(){close();g.sandbox=true;g.cash=999999;g.lives=999999;g.auto=fa
 function hud(){
 if(g.status&&!el("again")){close();panel.hidden=false;panel.innerHTML="<h2>"+g.status+"</h2>Wave "+g.wave+" • "+g.towers.reduce((n,t)=>n+t.kills,0)+" recycled"+btn("again","Play again","Play again");el("again").onclick=restart}
 label("hp",g.sandbox?"LAB":g.lives);label('grams',g.cash);label('wave','▰ '+g.wave+' / 40');label('speed',g.speed+'×');el('auto').classList.toggle('on',g.auto)
-label('note',choice>=0?(mouse&&g.reason(mouse,choice)||'Click to print • Shift snaps • Esc cancels'):g.paused?(g.running?"Paused":"Next   "+g.preview()):g.enemies.some(e=>e.warning)?"⚠ Boss releasing reinforcements":"")
+label('note',warning?warning:choice>=0?(mouse&&g.reason(mouse,choice)||'Click to print • Shift snaps • Esc cancels'):g.paused?(g.running?"Paused":"Next   "+g.preview()):g.enemies.some(e=>e.warning)?"⚠ Boss releasing reinforcements":"")
 if(pick)label('sell',pick.left?'Cancel print +'+pick.price+' g':'Sell • '+Math.floor(pick.spent*.7)+' g');if(pick)upgrades(pick);abilities()
 }
 Object.assign(window,{state:()=>g})
-engine.runRenderLoop(()=>{clock.advance(g,Math.min(engine.getDeltaTime(),250));world.move(g.tick/30);draw(g.towers,choice>=0&&mouse?tower(mouse,choice,-1):pick,!mouse||!g.reason(mouse,choice),choice>=0);renderFoes(g);hud();scene.render()})
+engine.runRenderLoop(()=>{clock.advance(g,Math.min(engine.getDeltaTime(),250));world.move(g.tick/30);draw(g.towers,choice>=0&&mouse?tower(mouse,choice,-1):pick,!mouse||!g.reason(mouse,choice),choice>=0);renderFoes(g);hud();checkpoint();scene.render()})

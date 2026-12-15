@@ -8,7 +8,7 @@ export class Game {
  price(t:Tower,p:number){return Math.round([75,150,280,510,950][t.tiers[p]]*this.discount(t))}
  lock(t:Tower,p:number){return t.left?'Printing':!allowed(t,p)?'Locked path':!this.sandbox&&this.xp[t.k]<unlock[t.tiers[p]]?unlock[t.tiers[p]]+' XP required':this.price(t,p)>this.cash?'Need filament':''}
  upgrade(t:Tower,p:number){if(!this.lock(t,p))return this.queue(t,p,this.price(t,p));return false}
- status='';sandbox=false;pending:number[]=[];delay=0;cleared=0
+ playerXP=0;status='';sandbox=false;pending:number[]=[];delay=0;cleared=0
  preview(){return waves[this.wave]?.split(' ').map(s=>{const [i,n]=s.split(':').map(Number);return n+' '+kinds[i]}).join(' · ')??''}
  play(){if(this.status)return
  if(!this.running){this.wave++;this.pending=waves[this.wave-1].split(' ').flatMap(s=>{const [i,n]=s.split(':').map(Number);return Array(n).fill(i)});this.delay=0}
@@ -19,7 +19,7 @@ export class Game {
  combat(this)
  if(this.lives<=0){this.status='Line breached';this.paused=true;return}
  if(this.enemies.length||this.pending.length)return
- this.cleared=this.wave;this.running=false;this.cash+=65+this.wave*2;this.paused=true
+ this.playerXP+=this.wave*5+20;this.cleared=this.wave;this.running=false;this.cash+=65+this.wave*2;this.paused=true
  for(const t of this.towers)if(t.left)this.finish(t)
  if(this.wave===40)this.status='Shipment secured'
  else if(this.auto)this.play()

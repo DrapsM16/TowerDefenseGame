@@ -14,3 +14,5 @@ test('authored waves, defeat, victory after last spawn',()=>{assert.equal(waves.
 import {paths,allowed} from '../src/paths'
 import {activate} from '../src/combat'
 test('60 steps, 12 unique signatures and all six cross-path orders',()=>{assert.equal(paths.flat(1).length*5,60);assert.equal(new Set(paths.flat(1).map(p=>p[4])).size,12);for(let k=0;k<4;k++)for(let p=0;p<3;p++)for(let b=0;b<3;b++)if(p!==b){const g=new Game();g.cash=10000;g.sandbox=true;const t=g.place({x:25,y:23},k)!;for(const i of [p,b,p,b,p,p,p])assert.ok(g.upgrade(t,i));assert.ok(![0,1,2].some(i=>allowed(t,i)));g.play();activate(g,t);if(k===2&&p===0||k===3&&p===1)assert.equal(t.cd,750)}})
+import {decode,encode} from '../src/save'
+test('replay and damaged backup',()=>{const g=new Game();g.place({x:20,y:23},0);g.play();for(let i=0;i<110;i++)g.step();const h=decode(encode(g));for(let i=0;i<200;i++){g.step();h.step()}assert.equal(g.hash(),h.hash());assert.throws(()=>decode(encode(g).replace('"wave":1','"wave":8')));g.sandbox=true;assert.throws(()=>decode(encode(g)))})
