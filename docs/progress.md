@@ -1,3 +1,4 @@
 # Implementation log
 - 1. Bootstrap simulation and Babylon canvas. Clean install, production build, 30/60/120 Hz hash and Chromium restart/resize passed.
 - 2. Model the Workbench and inspection camera. Verified two viewport captures and 50 legal positions. Next add controls.
+- 3. Add selectable machines, HUD, Shift snap, targeting, placement validation and sale. Tested Chromium placement, pause and inspection.

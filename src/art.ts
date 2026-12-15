@@ -1,3 +1,4 @@
+import "@babylonjs/core/Culling/ray"
 import {MeshBuilder as B} from '@babylonjs/core/Meshes/meshBuilder'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'

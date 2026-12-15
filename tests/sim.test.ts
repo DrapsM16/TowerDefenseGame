@@ -4,3 +4,4 @@ import {Game,Clock} from '../src/sim'
 test('fixed clock and RNG',()=>{let h=new Set();for(let fps of [30,60,120]){let g=new Game(),c=new Clock();g.paused=false;g.random();for(let i=0;i<fps*2;i++)c.advance(g,1000/fps);g.paused=true;c.advance(g,100);assert.equal(g.tick,60);h.add(g.hash())}assert.equal(h.size,1)})
 import {fits} from '../src/map'
 test('room for 50',()=>{let a=[];for(let x=5;x<116;x+=6)for(let y=12;y<68;y+=6)if(fits({x,y},a))a.push({x,y});assert.ok(a.length>=50)})
+test('placement transactions',()=>{const g=new Game();let t=g.place({x:45,y:23},0)!;assert.equal(g.cash,600);for(let p of [t,{x:45,y:17},{x:0,y:0},{x:10,y:64}])assert.equal(g.place(p,0),undefined);g.sell(t);g.sell(t);assert.equal(g.cash,705);g.cash=0;assert.ok(!g.place(t,0))})
