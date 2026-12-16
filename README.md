@@ -1,5 +1,17 @@
 # DrapsLabs Defense
 
+## Current game client · 0.8.3 co-op alpha
+
+[Play online](https://defense.drapslabs.ca/) · [NAS client](current/nas-app/app/index.html)
+
+The checked-in client is the compiled game served by the NAS. This version adds a compact boss bar beside the wave counter, highlights the tower linked to a hovered ability, and keeps a guest’s Sell confirmation valid across host updates.
+
+Use this file with the matching 0.8.3 Python backend for accounts, cloud saves and co-op. This commit contains the client only. The live site is deployed separately and may run a different version.
+
+## Earlier Vite project
+
+The root development commands below build the earlier TypeScript version. They do not regenerate the current client.
+
 Browser tower defense on a miniature print line. [Design and gates](BUILD.md) · [Workbench concept](docs/workbench.png) · [Progress](docs/progress.md)
 
 Node 24. Run `npm ci`, then `npm run dev`. For production use `npm run build` and serve dist over HTTPS or localhost with `npm run preview`. Use `npm test`, `npm run lint` and `npm run typecheck`. With the development server running, set CHROME to your Chromium executable and run `npm run smoke`. Override URL for preview. Browser evidence goes to artifacts/.
