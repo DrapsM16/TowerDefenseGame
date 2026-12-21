@@ -1,9 +1,9 @@
-# Workbench visual prototype
+# Workbench 2.0 Machine Shop
 
-From prototypes/workbench run `python build.py export` to generate Workbench-2.0.html. Open that file in a WebGL-capable browser. No backend or account is required. The generator extracts Babylon.js and the existing simulation from the bundled NAS client at this revision.
+From prototypes/workbench run `python build.py export` for Workbench-Machine-Shop.html or `python build.py` for http://127.0.0.1:18766/. Uses Babylon and simulation code from the bundled NAS app in this checkout.
 
-Run `python build.py` and visit http://127.0.0.1:18762/ for local preview. The /test page captures two canvas frames and runs a placement and wave smoke test. Results are written in this directory. The normal build omits these test calls.
+Choose Models to inspect 17 machines, three paths per tower and three Tier 6 concepts. Build base starts placement. Space toggles play, Z changes zoom and Escape cancels. Demo opens a staged wave. New run starts fresh.
 
-Resume starts a staged wave 12. New run starts at wave 1. Keys 1–3 choose a tower. Space starts or pauses. Z zooms and dragging pans while zoomed. Escape cancels. Select a tower to upgrade. Research is unlocked for the demo.
+Local visual prototype only. No account, multiplayer or save integration. Shared upgrade parts illustrate progression. Fusion previews and active ability controls are outside playable scope.
 
-Scope includes Workbench, three towers, procedural geometry and a painted conveyor surface. No production save writes, accounts, multiplayer, sound or menu overhaul.
+Open /test on the local server to generate wide.png, detail.png and check.txt. Expect 275 configurations, 17 placements and no errors. Each tower gets one first-path upgrade and 320 simulation steps. This smoke test does not measure balance, damage or frame rate.

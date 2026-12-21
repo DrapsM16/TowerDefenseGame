@@ -1,4 +1,30 @@
-setTimeout(async()=>{for(let k of kinds){for(let m of models.values()){m.top.setEnabled(false);m.base?.setEnabled(false)}thumb(k);for(let m of models.values()){m.top.setEnabled(true);m.base?.setEnabled(true)}}
-async function snap(path){await new Promise(r=>requestAnimationFrame(r));await new Promise(r=>view.toBlob(b=>fetch('/'+path,{method:'POST',body:b}).then(r)))}
-await snap('wide');closeup();focus={x:39,y:29};await snap('detail');closeup();let info=[J.towers.length,J.enemies.length];for(let i=0;i<100;i++)J.step();info.push(J.cash,J.enemies.length);start(false);click(148,893);click(...screen(29,22));info.push(J.towers.length,J.cash);if(selected)J.upgrade(selected,0);info.push(J.cash);J.play();for(let i=0;J.running&&i<8000;i++)J.step();info.push(J.cleared,J.lives);start(true);fetch('/check',{method:'POST',body:JSON.stringify(info)})
-},1600)
+setTimeout(async()=>{
+ const result={models:0,placed:[],errors:[]}
+ const send=()=>fetch('/check',{method:'POST',body:JSON.stringify(result)})
+ const frame=()=>new Promise(r=>requestAnimationFrame(r))
+ async function snap(name){await frame();await frame();await new Promise(r=>view.toBlob(b=>fetch('/'+name,{method:'POST',body:b}).then(r)))}
+ try{
+ showCatalog(23,5,0);await snap('wide');showCatalog(20,6);await snap('detail')
+ for(let k of bodies){
+  for(let j=0;j<3;j++)for(let n=j?1:0;n<=5;n++){
+   showCatalog(k,n,j);if(!samples[0].top||n&&!samples[0].gear)throw Error('missing '+k);result.models++
+  }
+  if(apexNames[k]){showCatalog(k,6);result.models++}
+  await frame()
+ }
+ dismiss()
+ for(let k of bodies){
+  try{
+   start(false);J.cash=50000
+   let spot=[18,27].includes(k)?{x:32,y:51.5}:k===23?{x:20,y:17}:{x:29,y:22};
+   if(denial(spot,k)){outer:for(let x=12;x<110;x+=2)for(let y=14;y<62;y+=2)if(!denial({x,y},k)){spot={x,y};break outer}}
+   placing=k;click(...screen(spot.x,spot.y));if(!selected||selected.k!==k)throw Error('placement '+flash+' '+scale+' '+catalog+' '+selected?.k)
+   if(!J.upgrade(selected,0))throw Error('upgrade')
+   J.play();for(let i=0;i<320;i++)J.step();paintModels();scene.render();result.placed.push(k)
+  }catch(e){result.errors.push(k+' '+e.message)}
+ }
+ start(true);await send()
+ }catch(e){result.errors.push(e.stack);await send()}
+},1900)
+
+

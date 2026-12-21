@@ -1,8 +1,8 @@
 let clock=0,last=0,acc=0,running=false,speed=1,zoom=1,focus={x:60,y:38},selected=null,placing=null,mouse=null,flash='',until=0,buttons=[],demo=true;
-const models=new Map(),effects=[],icons={},kinds=[0,1,3],titles=['Riveter','Laser Cutter','','Filament Recycler'],prices=[190,450,0,1250],inks=['#ffa64a','#53dbff','','#4ee0b7'];
-function clean(){for(const e of models.values()){e.base?.dispose();e.top.dispose()}models.clear();effects.length=0}
+const models=new Map(),effects=[],icons={},kinds=bodies,titles=fi,prices=ba,inks=Object.fromEntries(bodies.map(k=>[k,'#'+designs[k][0]]));
+function clean(){for(const e of models.values()){removeModel(e)}models.clear();effects.length=0}
 function start(show){
- clean();J=new Kn;J.map=0;J.configure(40);J.plans=J.plans.map(()=>[5,5,5]);demo=show;selected=null;placing=null;running=false;speed=1;clock=0;zoom=1;focus={x:60,y:38};acc=0;
+ clean();page=0;J=new Kn;J.map=0;J.configure(40);J.plans=J.plans.map(()=>[5,5,5]);demo=show;selected=null;placing=null;running=false;speed=1;clock=0;zoom=1;focus={x:60,y:38};acc=0;
  if(!show)return;
  J.cash=9999;
  for(let [x,y,k,tiers,aim] of [[29,22,0,[1,2,0],1.18],[49,36.5,1,[0,1,1],-2.316],[66,35,0,[2,0,0],.55],[88,32,3,[0,0,0],0],[50,51,0,[0,1,0],-2.36],[91,47,1,[1,0,0],.93]]){
@@ -22,17 +22,18 @@ function paintModels(){
  for(let t of [...J.towers,...J.enemies]){
  let tw=t.tiers!==undefined,key=tw?'t'+t.id:'e'+t.id,code=tw?t.tiers.join():t.k+'-'+!!t.armor;active.add(key);
  let r=models.get(key);
- if(!r||code!==r.code){r?.top.dispose();r={code,base:r?.base||(tw?mount(t.k):null),top:tw?turret(t.k,t.tiers):boat(t.k,!!t.armor),shot:t.shotAt};models.set(key,r)}
+ if(!r||code!==r.code){removeModel(r);r={code,...(tw?assembly(t.k,t.tiers):{top:boat(t.k,!!t.armor)}),shot:t.shotAt};models.set(key,r)}
  if(tw){
- move(r.base,t.x,t.y);let a=t.k===3?-.32:t.aim||0;
+ let a=t.k===3?-.32:t.k===5?clock*.68:t.k===23?t.heading||0:[17,21,22,25,26,30].includes(t.k)?0:t.aim||0;
  if(r.shot!==t.shotAt){r.shot=t.shotAt;r.kick=clock;let n=J.enemies.reduce((o,e)=>{let u=e.x-t.x,v=e.y-t.y,q=Math.abs(v*Math.cos(a)-u*Math.sin(a));return u*Math.cos(a)+v*Math.sin(a)>0&&q<o.q&&Math.hypot(u,v)<Ht(t)+1?{q,e}:o},{q:1.8}).e;effects.push({x:t.x,y:t.y,a,k:t.k,time:clock,end:n?{x:n.x,y:n.y}:null})}
  let recoil=Math.max(0,1-(clock-(r.kick??-5))*6)*.46;
- move(r.top,t.x-recoil*Math.cos(a),t.y-recoil*Math.sin(a),0,a)
+ let flying=t.k===23&&t.air;
+ positionUnit(r,t.k,t.x,t.y,a,0,flying?t.air.x-t.x:-recoil*Math.cos(a),flying?t.air.y-t.y:-recoil*Math.sin(a),flying?(t.alt||0)*4:0)
  }else{
  let p=at(t.d);move(r.top,t.x,t.y,.32+Math.sin(clock*4+t.id)*.06,p.a);r.top.rotation.x=.045*Math.sin(t.id+clock*3);r.top.scaling.setAll(t.k>=10?2:1)
  }
  }
- for(let [k,r] of models)if(!active.has(k)){r.base?.dispose();r.top.dispose();models.delete(k)}
+ for(let [k,r] of models)if(!active.has(k)){removeModel(r);models.delete(k)}
 }
 function denial(p,k){
  const conflict=[[9,30,4],[57,67,4],[110,19,6],[8,44,5],[9,62,3.4],[109,60,6.4],[33,10,6],[74,10,6],[14,39,1.4],[18,40.4,1.4],[102,64,1.4]];
@@ -59,19 +60,16 @@ function worldDraw(){
  for(let f of shots){
  let [x,y]=screen(f.x+4.7*Math.cos(f.a),f.y+4.7*Math.sin(f.a),3.55),[u,v]=f.end?screen(f.end.x,f.end.y,1.8):[x+24*Math.cos(f.a),y+24*Math.sin(f.a)],col=f.k?'#31dfff':'#ffad32';
  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1-(clock-f.time)/.17;spot(ctx,x,y,25*zoom,col+'ae');spot(ctx,u,v,27*zoom,col+'a0');
- if(!f.k)line(ctx,[[x,y],[u,v]],"#ffbf6188",2*zoom);if(f.k){line(ctx,[[x,y],[u,v]],'#1a92de99',7*zoom);line(ctx,[[x,y],[u,v]],'#c1ffff',2*zoom)}
+ if(!f.k)line(ctx,[[x,y],[u,v]],"#ffbf6188",2*zoom);if([1,26,30].includes(f.k)){line(ctx,[[x,y],[u,v]],'#1a92de99',7*zoom);line(ctx,[[x,y],[u,v]],'#c1ffff',2*zoom)}
  for(let i=0;i<8;i++){let a=i*2.4,r=(6+i*1.65)*zoom;line(ctx,[[u+Math.cos(a)*r*.45,v+Math.sin(a)*r*.45],[u+Math.cos(a)*r,v+Math.sin(a)*r]],col,2)}ctx.restore()
  }
-}
-function thumb(k){
- let base=mount(k),top=turret(k,[1,1,0]);move(base,-60,-60);move(top,-60,-60,0,.64);camera(-60,-60,1.9);scene.render();let im=canvas2(256,220);im.getContext('2d').drawImage(gl,672,351,256,220,0,0,256,220);icons[k]=im;base.dispose();top.dispose()
 }
 function notify(s){flash=s;until=performance.now()+2050}
 function toggle(){if(J.status){start(false);return}if(!J.running)J.play();running=!running}
 function closeup(t=selected||J.towers[0]){zoom=zoom===1?2.05:1;focus=zoom===1?{x:60,y:38}:{x:Math.max(23,Math.min(97,t?.x||42)),y:Math.max(21,Math.min(55,(t?.y||34)+2))}}
 function click(x,y){
  for(let b of [...buttons].reverse())if(x>=b.x&&y>=b.y&&x<b.x+b.w&&y<b.y+b.h){b.fn();return}
- if(y<80||y>838)return;
+ if(catalog||y<80||y>838)return;
  let p=world(x,y);
  if(placing!==null){let why=denial(p,placing);if(why)return notify(why);let t=J.place(p,placing);if(t){placing=null;selected=t}return}
  selected=J.towers.find(t=>t.k===3&&J.bins[t.id]?.count&&Math.hypot(t.x-p.x,t.y-p.y-6.5)<3.6)||J.towers.find(t=>Math.hypot(t.x-p.x,t.y-p.y-1.7)<4.4)||null;
@@ -82,17 +80,17 @@ view.onpointermove=e=>{mouse=pos(e);view.style.cursor=buttons.some(b=>mouse[0]>=
 let drag;
 view.onpointerdown=e=>{
  if(e.button!==0){placing=selected=null;return}
- let [x,y]=pos(e);if(zoom>1&&y>80&&y<837){drag={x,y,cx:focus.x,cy:focus.y};view.setPointerCapture(e.pointerId)}else click(x,y)
+ let [x,y]=pos(e);if(!catalog&&zoom>1&&y>80&&y<837){drag={x,y,cx:focus.x,cy:focus.y};view.setPointerCapture(e.pointerId)}else click(x,y)
 }
 view.addEventListener('pointermove',e=>{if(!drag)return;let [x,y]=pos(e);if(Math.hypot(x-drag.x,y-drag.y)>6)drag.moved=true;
  if(drag.moved)focus={x:Math.min(95,Math.max(25,drag.cx-(x-drag.x)/scale)),y:Math.min(56,Math.max(20,drag.cy-(y-drag.y)/(scale*C)))}});
 view.onpointerup=e=>{if(drag&&!drag.moved)click(...pos(e));drag=null}
 view.onpointercancel=()=>drag=null
 view.oncontextmenu=e=>e.preventDefault();
-window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();toggle()}if(e.key==='Escape'){placing=selected=null;if(zoom!==1)closeup()}if(e.key==='z')closeup();if(+e.key>0&&+e.key<4){placing=kinds[+e.key-1];selected=null}})
+window.addEventListener('keydown',e=>{if(catalog){if(e.key==='Escape')dismiss();return}if(e.code==='Space'){e.preventDefault();toggle()}if(e.key==='Escape'){placing=selected=null;if(zoom!==1)closeup()}if(e.key==='z')closeup();if(+e.key>0&&+e.key<4){placing=bodies[page*3+(+e.key)-1]??null;selected=null}})
 function loop(now){
  let dt=Math.min(.08,(now-last)/1000);last=now;clock+=dt;buttons.length=0;
  if(running){acc+=dt*30*speed;while(acc>=1&&running){J.step();acc--;if(!J.running||J.status){running=false;notify(J.status||'Wave cleared   /   '+J.cleared)}}}
- worldDraw();hud();requestAnimationFrame(loop)
+ if(catalog)gallery();else{worldDraw();hud()}requestAnimationFrame(loop)
 }
 

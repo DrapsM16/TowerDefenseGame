@@ -20,13 +20,14 @@ function hud(){
  digit(J.cash.toLocaleString('en-US')+' g',730,42,31,amber)
  txt('WAVE',1008,33,15,muted);digit(String(J.wave).padStart(2,'0')+' / 40',1218,32,25,frost,'right')
  plate(ctx,1008,54,210,6,3,'#34424d');plate(ctx,1008,54,210*Math.min(1,J.wave/40),6,3,mint)
- chip(1293,14,130,51,()=>start(false));txt('New run',1358,41,18,frost,'center')
- chip(1436,14,142,51,()=>start(true));txt('↻  Demo',1507,41,18,frost,'center')
+ chip(1278,14,94,51,()=>start(false));txt('New run',1325,41,16,frost,'center')
+ chip(1380,14,76,51,()=>start(true));txt('Demo',1418,41,16,frost,'center')
+ chip(1464,14,122,51,()=>showCatalog(selected?.k??placing??0),panel,amber);txt('Models',1525,41,18,amber,'center')
  plate(ctx,0,837,W,123,0,'#0c161efa');plate(ctx,0,837,W,2,0,'#49606b')
  if(selected){
  let t=selected,k=t.k;
  digit(titles[k],27,877,25,inks[k]);txt(k===3?'Select to collect':'Damage   '+Math.round(t.damage||0).toLocaleString(),27,916,16,muted)
- let paths=k===0?['Impact','Rapid feed','Optics']:k===1?['Heat','Beam split','Optics']:['Output','Investment','Dispatch']
+ let paths=designs[k].slice(1)
  for(let i=0;i<3;i++){
  let x=275+i*235,lock=J.lock(t,i),level=t.tiers[i];
  chip(x,853,220,90,()=>{if(!J.upgrade(t,i))notify(J.lock(t,i)||'Unavailable')},panel,lock?'#36434b':inks[k])
@@ -35,14 +36,7 @@ function hud(){
  }
  chip(989,853,113,90,()=>selected=null);txt('Close',1045,898,18,frost,'center')
  }else{
- for(let [i,k] of kinds.entries()){
- let x=21+i*364,active=placing===k;
- chip(x,851,350,95,()=>{placing=active?null:k},active?'#304450':'#192732',active?inks[k]:'#3a4c59')
- spot(ctx,x+54,899,49,inks[k]+'35')
- if(icons[k])ctx.drawImage(icons[k],x+1,853,111,95)
- digit(titles[k],x+112,884,k===3?21:24);digit(prices[k].toLocaleString('en-US')+' g',x+112,917,20,J.cash>=prices[k]?amber:'#f58a77')
- plate(ctx,x+310,864,26,26,5,'#0f1c25');txt(i+1,x+323,878,15,muted,'center')
- }
+ dock()
  }
  chip(1120,853,88,91,()=>closeup());digit(zoom===1?'2×':'1×',1164,886,26,frost,'center');txt('ZOOM',1164,919,13,muted,'center')
  chip(1220,853,88,91,()=>speed=speed===1?2:1);digit(speed+'×',1264,886,26,frost,'center');txt('SPEED',1264,919,13,muted,'center')
@@ -52,4 +46,4 @@ function hud(){
  let note=performance.now()<until?flash:placing!==null?'Place '+titles[placing]+'    /    Esc to cancel':'';
  if(note){ctx.font='bold 17px Arial';let w=ctx.measureText(note).width+58;plate(ctx,800-w/2,775,w,42,8,'#08131cf2');txt(note,800,796,17,frost,'center')}
 }
-requestAnimationFrame(()=>{for(let k of kinds)thumb(k);scene.executeWhenReady(()=>{for(let k of kinds)thumb(k);requestAnimationFrame(loop)})})
+requestAnimationFrame(()=>{atlas();scene.executeWhenReady(()=>{atlas();requestAnimationFrame(loop)})})
