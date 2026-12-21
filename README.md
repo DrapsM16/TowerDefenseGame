@@ -1,12 +1,10 @@
 # DrapsLabs Defense
 
-## Current game client · 0.8.3 co-op alpha
+## DrapsLabs Defense 0.9.1 · Balance test
 
-[Play online](https://defense.drapslabs.ca/) · [NAS client](current/nas-app/app/index.html)
+[Game and matching Python backend](current/nas-app/app/) · [Live site](https://defense.drapslabs.ca/)
 
-The checked-in client is the compiled game served by the NAS. This version adds a compact boss bar beside the wave counter, highlights the tower linked to a hovered ability, and keeps a guest’s Sell confirmation valid across host updates.
-
-Use this file with the matching 0.8.3 Python backend for accounts, cloud saves and co-op. This commit contains the client only. The live site is deployed separately and may run a different version.
+This snapshot is for testing. NAS deployment is separate. Keep player data outside the app directory.
 
 ## Earlier Vite project
 
