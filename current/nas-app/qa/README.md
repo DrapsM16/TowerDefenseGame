@@ -12,3 +12,13 @@ The simulation extracts the bundled game code. Update its delimiters if the bund
 Guest commands with a request ID retain the last 256 receipts per player per match. Identical retries return the original sequence even after acknowledgment. Different payloads with the same ID conflict. Legacy clients and separate manual resubmissions after completion are outside this guarantee.
 
 Two browser origins with separate sessions tested room creation, joining, starting, replay, mock snapshot delivery and rejoining with 60 ms added server delay. Full wallet settlement, host migration under loss and physical mobile performance remain unverified. The visual and Laser Cutter experiments were excluded. No deployment.
+
+## Additional checks
+
+Run from current/nas-app.
+
+- `node qa/final-strategies.cjs` uses Final difficulty, 550 g, one life and unlocked research. It checks four routes to round 101, including an Alpine Depot win without Laser Cutters. It uses the actual placement rules and a fixed purchase order. This does not certify all maps or new-player progression.
+- `node qa/targeting.cjs` compares 500 target lists with the original neighbour count and stable sort. Times are CPU milliseconds per list. These are not frame times.
+- `node qa/ability-audio.cjs` checks muted, suspended, hidden and overlapping ability cues using a mock audio context.
+
+Five alternating runs with six towers on maps 0, 4 and 9 yielded a median of 1,240 ms versus 1,756 ms for six 360-tick stress cases with 230 extra tier-nine enemies each. In 18 ordinary wave probes the medians were 379 ms versus 374 ms. The optimization applies only to mode 8 at 64 or more in-range targets. Real mobile FPS remains unmeasured.
