@@ -1,0 +1,4 @@
+setTimeout(async()=>{for(let k of kinds){for(let m of models.values()){m.top.setEnabled(false);m.base?.setEnabled(false)}thumb(k);for(let m of models.values()){m.top.setEnabled(true);m.base?.setEnabled(true)}}
+async function snap(path){await new Promise(r=>requestAnimationFrame(r));await new Promise(r=>view.toBlob(b=>fetch('/'+path,{method:'POST',body:b}).then(r)))}
+await snap('wide');closeup();focus={x:39,y:29};await snap('detail');closeup();let info=[J.towers.length,J.enemies.length];for(let i=0;i<100;i++)J.step();info.push(J.cash,J.enemies.length);start(false);click(148,893);click(...screen(29,22));info.push(J.towers.length,J.cash);if(selected)J.upgrade(selected,0);info.push(J.cash);J.play();for(let i=0;J.running&&i<8000;i++)J.step();info.push(J.cleared,J.lives);start(true);fetch('/check',{method:'POST',body:JSON.stringify(info)})
+},1600)
