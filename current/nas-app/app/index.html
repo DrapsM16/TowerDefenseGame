@@ -8344,9 +8344,17 @@ const dlScores={30:[null,["arc","~","7defff",890,440,1330]],31:[null,["hammer","
 };
 const dlSeen=new Map(),dlBursts=[];
 let dlCanvas,dlClock=-1;
-function dlSound([kind,,, ...notes]){
- if(!ci||!Et.shots||document.hidden||ci.state!=="running")return;
+const castMix={context:null,ends:[],priorityUntil:0};
+function dlSound([kind,,, ...notes],priority=false){
+ if(!ci||!(Et.master>0)||!(Et.shots>0)||document.hidden||ci.state!=="running"||!notes.length)return;
+ if(castMix.context!==ci){castMix.context=ci;castMix.ends=[];castMix.priorityUntil=0}
+ const now=ci.currentTime;
+ castMix.ends=castMix.ends.filter(end=>end>now);
+ // Reserve two simultaneous cues for Tier 6 activations.
+ if(castMix.ends.length>=(priority?4:2)||(!priority&&now<castMix.priorityUntil))return;
+ if(priority)castMix.priorityUntil=now+.16;
  const hard=/hammer|burst|break|glitch|drop/.test(kind);
+ castMix.ends.push(now+.36+(notes.length-1)*(hard?.049:.082));
  notes.forEach((note,i)=>{
    const osc=ci.createOscillator(),gain=ci.createGain(),start=ci.currentTime+i*(hard?.049:.082);
    osc.type=hard?"triangle":note<0?"sawtooth":"sine";
@@ -8503,7 +8511,7 @@ function playCues(){
    const score=t.helios?(t.castMode===1?["nova","☀","ffcb4b",330,495,660,990]:["nova","✦","a5f6ff",220,330,440]):dlScores[t.k]?.[t.castMode];if(!score||document.hidden)continue;
    dlBursts.push(dlCastArea(J,t,score,now));
    if(dlBursts.length>8)dlBursts.shift();
-   dlSound(score);
+   dlSound(score,!!(t.apex||t.helios||t.mill));
  }
  if(!dlBursts.length){if(dlCanvas)dlCanvas.hidden=true;return}
  if(!dlCanvas){
