@@ -9272,14 +9272,24 @@ const DLCoop = (() => {
       amount.append(sendAmount);
       transferButton = control("Send", () => {});
       transferButton.type = "submit";
-      form.onsubmit = event => {
+      form.onsubmit = async event => {
         event.preventDefault();
+        if(form.getAttribute("aria-busy")==="true")return;
         const amount = Number(sendAmount.value);
         if (!Number.isInteger(amount) || amount < 1 || amount > wallets[player]) {
           report("Enter an amount within your balance.");
           return;
         }
-        submit({action:"send",amount,recipient:sendTarget.value});
+        const button=transferButton;
+        form.setAttribute("aria-busy","true");
+        button.disabled=true;
+        button.textContent="Sendingâ€¦";
+        try {await submit({action:"send",amount,recipient:sendTarget.value})}
+        finally {
+          form.removeAttribute("aria-busy");
+          button.textContent="Send";
+          if(room&&button===transferButton)drawCrew();
+        }
       };
       form.append(recipient,amount,transferButton);
       transfer.append(summary,form);
@@ -9307,7 +9317,7 @@ const DLCoop = (() => {
     }
     if (sendAmount) {
       const max=String(wallets[player]??0);if(sendAmount.max!==max)sendAmount.max=max;
-      const disabled=!sendTarget.value||!(wallets[player]>0);if(transferButton.disabled!==disabled)transferButton.disabled=disabled;
+      const disabled=transferButton.form?.getAttribute("aria-busy")==="true"||!sendTarget.value||!(wallets[player]>0);if(transferButton.disabled!==disabled)transferButton.disabled=disabled;
     }
   }
 
@@ -9456,7 +9466,7 @@ const DLCoop = (() => {
       drawCrew();
       publishSoon();
     } else try{
-      const result=await roomApi("command",{command});
+      const result=await roomApi("command",{command,requestId:Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,"0")).join("")});
       if(chute&&waitingUse===command.use)pendingSequence=result.queued;
     }catch(error){if(chute)waitingUse=0;report(error)}
   }
@@ -17074,7 +17084,13 @@ body #hud #panel.machine #paths .upgrade-summary small{color:#d2e1ea}
  body #hud #towerRack .category .shop img{height:42px}
  body #hud #towerRack .category .shop b{font-size:12px;padding:1px 4px}
 }
-</style><style>#millPanel,#millResearch{grid-column:1/-1;width:100%}#millPanel img,#millResearch img{width:50px;height:50px}#millResearch small,#millPanel small{display:block}body #blueprints #millResearch{display:flex;align-items:center;gap:10px;border:1px solid #f5bc47;background:#173047;text-align:left;padding:8px}</style></head><body><style>#heliosPanel,#heliosResearch{grid-column:1/-1;width:100%;flex:none;min-width:0}
+</style><style>#millPanel,#millResearch{grid-column:1/-1;width:100%}#millPanel img,#millResearch img{width:50px;height:50px}#millResearch small,#millPanel small{display:block}body #blueprints #millResearch{display:flex;align-items:center;gap:10px;border:1px solid #f5bc47;background:#173047;text-align:left;padding:8px}</style><style>
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{
+ outline:3px solid #ffce75!important;outline-offset:2px;box-shadow:0 0 0 2px #10232c!important
+}
+form[aria-busy="true"] button[type="submit"]{cursor:progress;opacity:.85}
+@media(pointer:coarse){form:has(select) :is(input,select,button){min-height:44px;font-size:16px}}
+</style></head><body><style>#heliosPanel,#heliosResearch{grid-column:1/-1;width:100%;flex:none;min-width:0}
 body #heliosPanel .helios19,body #blueprints #heliosResearch{display:flex;align-items:center;text-align:left;gap:9px;width:100%;height:auto;min-height:62px;white-space:normal;overflow:visible;box-sizing:border-box;padding:8px 10px;margin:4px 0;background:linear-gradient(116deg,#503422 0%,#282433 43%,#0a1b2e);border:2px solid #ffb94d;border-radius:10px;color:#ffdf88;font-size:17px;line-height:1.2;opacity:1}
 .helios19 img{width:50px;height:50px;object-fit:contain;flex:none}
 .helios19 span{min-width:0;flex:1}

@@ -1,4 +1,6 @@
 """Short-lived private co-op rooms. The host runs the existing game simulation."""
+import hashlib
+import json
 import re
 import secrets
 import threading
@@ -12,7 +14,7 @@ ACTIONS = {"place", "upgrade", "sell", "target", "collect", "send", "hero", "con
 
 def check_rematch(room):
     if room["started"] and room["players"] and all(room["votes"].get(p)=="again" for p in room["players"]):
-        room.update(started=False, snapshot=None, commands=[], serial=0, streams={},
+        room.update(started=False, snapshot=None, commands=[], serial=0, streams={}, receipts={},
                     votes={}, promote=False, match=room["match"]+1)
         LOCK.notify_all()
 
@@ -156,6 +158,19 @@ def handle(player, route, body, now, loadout=None):
         command = body.get("command")
         if not room["started"] or not isinstance(command, dict):
             return 400, {"error": "The match is not ready."}
+        # Keep recent receipts across reconnects and host acknowledgements.
+        # Old clients do not issue request IDs.
+        rid = body.get("requestId")
+        if rid is not None:
+            if not isinstance(rid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{12,64}", rid):
+                return 400, {"error": "Invalid command ID."}
+            receipts = room.setdefault("receipts", {}).setdefault(pid, {})
+            fingerprint = hashlib.sha256(json.dumps(command, sort_keys=True).encode()).digest()
+            if rid in receipts:
+                seq, original = receipts[rid]
+                if original != fingerprint:
+                    return 409, {"error": "Command ID already used."}
+                return 200, {"queued": seq}
         action = command.get("action")
         if not isinstance(action, str) or action not in ACTIONS or len(room["commands"]) >= 96:
             return 400, {"error": "Invalid action or the host is catching up."}
@@ -209,6 +224,10 @@ def handle(player, route, body, now, loadout=None):
             clean["recipient"] = recipient
         room["serial"] += 1
         room["commands"].append(dict(clean, action=action, player=pid, seq=room["serial"]))
+        if rid is not None:
+            receipts[rid] = (room["serial"], fingerprint)
+            if len(receipts) > 256:
+                del receipts[next(iter(receipts))]
         LOCK.notify_all()
         return 200, {"queued": room["serial"]}
     if route == "sync" and host and room["started"]:
